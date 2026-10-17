@@ -2995,3 +2995,37 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **the component is asserted against its source rather than rendered.** There is no React test renderer in this project and `npm test` is Node's built-in runner over `lib/*.test.ts`; adding one to check two ternaries would be a larger change than the one it tests. What that buys and what it does not is worth being plain about: the assertions pin the branch *order* and the branch *count*, which is where both of these bugs would come back, and they would not catch a prompt rendered off-screen
   **The retrieved-context list and the history tab were left alone.** Neither calls the server - one is pushed from the chat and the other is in-memory - so neither can see this failure
   **`console.error` is still there for everything else.** This change moves one branch out from behind it; a graph that fails for any other reason is logged exactly as before
+### Change: the repository-ID routes are discovered, not listed, so a new one cannot invent its own wording
+- Value: the two entries above fixed nine endpoints by hand, which is how the second wording got there in the first place. `tests/test_session_expired.py` names its endpoints - right for asserting what each one does, wrong for noticing a tenth. This finds them instead:
+
+  ```python
+  for route in app.routes:
+      model = _body_model(route)  # route.body_field.type_
+      if model is None or "repo_id" not in model.model_fields:
+          continue
+  ```
+
+  Ten routes come back. Nine must answer `SESSION_EXPIRED` for an unknown ID; the tenth is written into `EXEMPT` with its reason. **`EXEMPT` is not a list of routes nobody got round to - it is a list of decisions**, and `test_the_routes_found_are_the_routes_classified` asserts the discovered set is exactly the two of them together, so a route added later lands in one or fails the build.
+
+  | route | why it is exempt |
+  |---|---|
+  | `POST /search` | never looks the repository up: it embeds the query and asks the index, which is what the endpoint is for. An unknown ID gets 200 with no results, and gating an index-level debug tool on the state store would make it answer about something other than the index |
+
+  **The bodies are generated from the models too.** `body_for` fills every required field with a placeholder of the right type and sets `repo_id`, so adding a required field to a request does not need this file edited - and `test_no_route_answers_422` exists because the failure mode of a hand-written body is an assertion that passes against schema validation instead of against the guard.
+
+  **Three tests guard the discovery itself**, because a test that enumerates nothing passes loudly:
+
+  | test | what it pins |
+  |---|---|
+  | `test_the_known_repository_routes_are_all_here` | a floor: the ten known routes are in the set and exactly nine answer the sentence. If `_body_model` ever stops working it returns `None` for everything, and the parametrised tests would silently run zero times |
+  | `test_every_exemption_is_a_route_that_exists` | `EXEMPT` is a subset of what was discovered, so an exemption for a renamed or deleted route is not left behind as a hole; and each reason is more than 40 characters |
+  | `test_a_route_with_no_body_is_not_in_the_list` | `/repos`, `/healthz` and `/analyze-repo` are out - the last one takes a repository **URL**, not an ID, and is the failure that must never be offered a re-index |
+
+  **Checked by reverting.** Putting `raise HTTPException(status_code=404, detail="Repository not found")` back into `/repo-overview` fails `test_an_unknown_repository_gets_the_same_sentence[POST-/repo-overview]` and `test_the_sentence_is_said_exactly_once_per_wording`, and nothing else. The controller was restored before committing.
+- Command: `python -m pytest -q` -> **1527 passed**, 1 skipped (was 1502; 25 new); `python -m pytest tests/test_repo_id_routes.py -q` -> 25 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (209 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (123 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is empty - which is exactly what a restart leaves - and every other dependency is a stand-in that raises if it is called
+- Date: 2026-10-17
+- Commit: ccf993f
+- Notes: **the orchestrator, the LLM provider and the explain service are stand-ins that raise on any attribute.** A route reaching one of them is a guard that did not fire before the model was asked, which is the other half of what `require_known_repo` promises and is asserted here as well as in `tests/test_unknown_repo.py`
+  **`test_session_expired.py` was not replaced.** It says what the message is, that a live repository is still served, and that `Node not found` and `File not found` survive; this one says that nothing else has crept in. Neither subsumes the other, and the overlap is nine `assert response.status_code == 404` lines that cost nothing
+  **It reads `route.body_field.type_`, which is FastAPI internals.** If a future version moves it, `_body_model` returns `None` for every route and the floor test is what fails - deliberately, and with a message that points at the discovery rather than at nine endpoints that look broken
