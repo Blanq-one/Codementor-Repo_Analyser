@@ -2965,3 +2965,33 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **`/search` takes a repository ID and was left alone.** It has no not-found wording to fix because it never looks the repository up: it embeds the query and asks the index directly, which is what the endpoint is for, and an unknown ID gets 200 with no results. Gating it on the state store would make an index-level debug tool depend on something other than the index. It is named as the one exemption in the enumeration test that follows
   **The two "still here" paths gained tests too**, because this change replaced a lookup those endpoints were already doing: `/repo-overview` and `/dependencies/graph` are asserted to answer 200 for a repository that is present, and `/dependencies` to still say `Node not found` for a node that is not
   **No status code changed.** All three were 404 before and are 404 now
+### Change: the overview panel and the graph tab stop hiding the expired session in the console
+- Value: both of the right-hand panel's loaders ended in `console.error`, so after a restart the visitor saw:
+
+  ```
+  No metadata available.
+  No graph data available.
+  ```
+
+  **An empty repository and a forgotten one looked identical**, and the one action that fixes it was in a console nobody has open. Both now render the same `ReindexPrompt` the chat and the file explorer show - the server's sentence and the *Index the repository again* button.
+
+  **One flag, not two.** The overview and the dependency graph are two views of one repository, so whichever request notices first speaks for both; the graph tab shows the offer on arrival rather than making the visitor wait for a second failure. It follows that the flag is cleared when a different repository loads (before the request, in `loadOverview`, beside the other per-repository resets), and that the graph is **not** re-requested once the repository is known to be gone - the effect's guard is `activeTab !== "graph" || graph || sessionExpired`, where before every tab switch would have asked again.
+
+  **`sessionExpiredFrom(error)` was added because a catch block is handed whatever was thrown.** `serverFetch` and `responseError` reject with an `Error` carrying the backend's `detail`, but `err.message` on a non-Error is `undefined`, and `{ detail: "..." }` or `{ message: "..." }` are the shapes a panel would be wrong about. One function decides, and it is tested against `Error`, a bare string, an `Error` subclass, two plausible object shapes, `null`, `undefined` and a number.
+
+  | test | what it pins |
+  |---|---|
+  | `a rejected request is classified from whatever it threw` | `Error`, `TypeError` and a bare string all match |
+  | `anything else thrown is not an expired session` | the eight shapes above do not, including `{ detail: <the sentence> }` |
+  | `the overview panel offers the re-index instead of its empty state` | the offer is checked **before** `overview ?`, or the empty state would win while no overview is loaded |
+  | `the graph tab offers it too, in place of its own empty state` | the same, before `graph && graph.nodes.length > 0` |
+  | `both panels read one flag...` | exactly two `<ReindexPrompt />` and exactly one `useState` behind them |
+  | `loading a different repository clears the offer` | the reset is before the request, not after |
+  | `neither panel logs the expired session as an unexplained failure` | both `console.error` calls are the `else`, and there are exactly two of them |
+- Command: `python -m pytest -q` -> 1502 passed, 1 skipped, unchanged; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (**123 passed**, was 115), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No server was started; the module is tested directly and the component against its source, as the other tests in `codementor-ui/lib` do
+- Date: 2026-10-17
+- Commit: 5cdd48f
+- Notes: **the component is asserted against its source rather than rendered.** There is no React test renderer in this project and `npm test` is Node's built-in runner over `lib/*.test.ts`; adding one to check two ternaries would be a larger change than the one it tests. What that buys and what it does not is worth being plain about: the assertions pin the branch *order* and the branch *count*, which is where both of these bugs would come back, and they would not catch a prompt rendered off-screen
+  **The retrieved-context list and the history tab were left alone.** Neither calls the server - one is pushed from the chat and the other is in-memory - so neither can see this failure
+  **`console.error` is still there for everything else.** This change moves one branch out from behind it; a graph that fails for any other reason is logged exactly as before
