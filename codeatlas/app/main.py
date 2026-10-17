@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from codeatlas.app.di import get_config
 from codeatlas.app.rate_limit import RateLimits, limit_clone, limit_llm
 from codeatlas.app.security import require_admin_key
+from codeatlas.app.startup_log import log_effective_settings
 from codeatlas.controllers.analyze_controller import router as analyze_router
 from codeatlas.controllers.ask_controller import router as ask_router
 from codeatlas.controllers.dependency_controller import router as dependency_router
@@ -42,6 +43,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.config = config
     app.state.rate_limits = RateLimits(config)
     app.state.rate_limits.log_mode()
+    # What this server is actually configured to do, in one line; see app/startup_log.py.
+    log_effective_settings(config)
 
     # Configure CORS
     app.add_middleware(
