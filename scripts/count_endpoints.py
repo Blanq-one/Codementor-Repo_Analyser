@@ -4,8 +4,9 @@
     python scripts/count_endpoints.py --json   # the same as JSON
 
 Routers are the APIRouter objects included into the app by create_app(). Routes are every
-(method, path) pair the app answers, including the docs pages; HEAD and OPTIONS answered
-automatically by the framework are not counted. Each route is marked with what guards it:
+(method, path) pair the app answers, including the docs pages. OPTIONS, which the CORS
+middleware answers rather than a route, is not counted; HEAD is, because FastAPI never adds
+one on its own - a HEAD route in here was declared deliberately. Each route is marked with what guards it:
 "key" = needs X-API-Key (when CODEATLAS_AUTH_ENABLED is true, the default), "clone"/"llm" =
 counted against that request limit. Nothing is started and no request is made.
 """
@@ -50,7 +51,7 @@ def count() -> dict:
         if not methods:
             continue
         found = sorted(_guards(route.dependant, guards)) if isinstance(route, APIRoute) else []
-        for method in sorted(methods - {"HEAD", "OPTIONS"}):
+        for method in sorted(methods - {"OPTIONS"}):
             routes.append({"method": method, "path": route.path, "guards": found})
     distinct = sorted({(r["method"], r["path"]) for r in routes})
     routes = sorted({(r["method"], r["path"]): r for r in routes}.values(), key=lambda r: (r["path"], r["method"]))

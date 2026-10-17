@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 
-from test_auth import ADMIN, USER_FACING
+from test_auth import ADMIN, OPEN
 
 _spec = importlib.util.spec_from_file_location(
     "count_endpoints", Path(__file__).resolve().parent.parent / "scripts" / "count_endpoints.py"
@@ -15,11 +15,11 @@ CONTROLLERS = Path(__file__).resolve().parent.parent / "codeatlas" / "controller
 def test_counts_match_the_routes_the_auth_tests_check():
     result = count_endpoints.count()
     routes = {(r["method"], r["path"]) for r in result["list"]}
-    assert routes == USER_FACING | ADMIN
-    assert result["routes"] == len(USER_FACING | ADMIN)
+    assert routes == OPEN | ADMIN
+    assert result["routes"] == len(OPEN | ADMIN)
     keyed = {(r["method"], r["path"]) for r in result["list"] if "key" in r["guards"]}
     assert keyed == ADMIN
-    assert result["routes_open"] == len(USER_FACING)
+    assert result["routes_open"] == len(OPEN)
 
 
 def test_routers_are_the_controller_routers():

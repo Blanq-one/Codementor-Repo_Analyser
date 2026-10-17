@@ -18,6 +18,7 @@ from codeatlas.controllers.eval_controller import router as eval_router
 from codeatlas.controllers.explain_controller import router as explain_router
 from codeatlas.controllers.files_controller import router as files_router
 from codeatlas.controllers.generate_controller import router as generate_router
+from codeatlas.controllers.health_controller import router as health_router
 from codeatlas.controllers.metrics_controller import router as metrics_router
 from codeatlas.controllers.overview_controller import router as overview_router
 from codeatlas.controllers.repos_controller import router as repos_router
@@ -72,6 +73,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.include_router(repos_router)
     app.include_router(overview_router)
     app.include_router(eval_router)
+    # Open and unlimited on purpose: the platform's liveness probe must not need a key
+    # and must not be able to use up anyone's allowance. See health_controller.py.
+    app.include_router(health_router)
     # /dependencies/graph is user-facing; plain /dependencies is admin-only (set in the controller).
     app.include_router(dependency_router)
 
