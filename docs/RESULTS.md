@@ -2836,3 +2836,35 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **nothing here was failing.** This is consistency and coverage, not a fix, and it is recorded separately from the two fixes for that reason
   **Two tests stopped reaching into the object.** `pacer.window = [(time.monotonic() - 120, 6000)]` built the window by hand against the real clock; they call `record` and move the fake clock instead, which exercises `record` as well and states the ageing in seconds the test owns
   **The two pacers are still two pacers.** They have different fields (`budget`/`window` against `limit`/`spends`), different estimate rules and different waiting strategies -- one sleeps out the oldest entry, the other polls once a second. This change makes them consistent about the clock and nothing else; merging them is a bigger change than either of these entries, and the two scripts that would have to agree on an estimate rule have not been shown to want the same one
+### Change: one startup line saying what this server is actually configured to do
+- Value: six settings decide what a question costs and what it returns -- which embedder is running, what a record is, whether BM25 is fused in, which chat path answers, which model, and whether `reasoning_effort` reaches it -- and **not one of them was in the log**. Working out what a deployment was doing meant reading its environment variables against the defaults in `codeatlas/utils/config.py`, which is exactly the comparison the running server can do for itself. `create_app` now logs one INFO line beside the rate-limiting line that was already there:
+
+  ```
+  Effective settings: embedding_provider=hash, record_format=structured, bm25=on, chat_mode=legacy, llm_model=openai/gpt-oss-20b, reasoning_effort=unset (sent for this model: no)
+  ```
+
+  **The two index kinds are named separately when they disagree**, because under the `cloudflare` provider both exist at once -- the semantic index and the hash fallback built from the same records -- and docs/RESULTS.md is the reason they differ: cloudflare is pinned to whole records with fusion off, hash is structured with fusion on. A line naming one of them would be wrong exactly where it is most useful:
+
+  ```
+  Effective settings: embedding_provider=cloudflare, record_format=cloudflare:whole+hash:structured, bm25=cloudflare:off+hash:on, chat_mode=legacy, llm_model=openai/gpt-oss-20b, reasoning_effort=low (sent for this model: yes)
+  ```
+
+  When the kinds agree the bare value is printed once, so the `kind:value` form appears only when there is a disagreement to show.
+
+  **`reasoning_effort` is reported with whether it will be sent, and the yes/no is the request body itself.** `reasoning_effort_kwargs(config)` -- the same function the Groq client is constructed with -- decides it, rather than a second copy of its rule. Sending the parameter needs the provider to be `groq` *and* the model to be one of the two Groq documents, and the setting is the one thing in the line that can be set and still not be in effect; a line that said "high" without saying whether it arrives would be the one thing worth logging that it got wrong. 36 combinations of provider, model and effort assert that the flag and `reasoning_effort_kwargs` agree.
+
+  **Nothing secret can appear in it, by construction and not by care.** The line is built from a fixed list of `AppConfig` fields named one at a time; there is no loop over the config, no `asdict`, no `repr`. `api_key` is not among them, and the Cloudflare pair is not on `AppConfig` at all -- it lives in `CloudflareCredentials`, which `startup_log.py` does not import. Two tests hold that shut:
+
+  | test | what it pins |
+  |---|---|
+  | `test_no_configured_secret_reaches_the_line` | `api_key`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` all set to one sentinel; the sentinel is not in the line, and neither are the words `api_key`, `token` or `account` |
+  | `test_the_line_reads_only_the_fields_it_is_allowed_to` | a recording stand-in for `AppConfig` reports every attribute the line touched: it is a subset of a seven-name list, and across four configurations the union **equals** that list, so the allowlist cannot quietly grow room for a field to hide in |
+
+  The second is the one that matters. A value test only rejects the secrets someone thought to name; the recorder rejects reading any field that was not deliberately added, which is the question "can this carry a credential?" asked once, by whoever adds the field.
+- Command: `python -m pytest -q` -> **1469 passed**, 1 skipped (was 1396; 73 new, most of them parametrised); `python -m pytest tests/test_startup_settings_line.py -q` -> 73 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (205 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (106 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No provider was called and no server was started; the line is built from an `AppConfig` in memory
+- Date: 2026-10-17
+- Commit: a69415e
+- Notes: **no default changes and no behaviour changes.** This writes one line to the log at startup; nothing reads it back and no request path touches it
+  **`llm_provider` is read but not printed.** It is what `reasoning_effort_kwargs` checks alongside the model name, so it is in the allowlist. Printing it was left out because the brief named six settings and because the yes/no already carries the only consequence it has here
+  **The settings this does not name are the ones nothing has had to ask twice**: the BM25 parameters, the window sizes, the per-request limits, the timeouts. A line that listed every field would be read by nobody, which is the failure mode of the config dump this is deliberately not
