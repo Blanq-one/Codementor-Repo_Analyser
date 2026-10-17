@@ -2933,3 +2933,35 @@ Every number or claim here comes from a command that can be re-run.
   **It is still counted by the metrics middleware.** That middleware is app-wide and labels by the matched route template, so a probe every few seconds adds one bounded series rather than unbounded cardinality. Exempting it would be a change to what `/metrics` reports, which is a different decision from adding a route
   **`eval/benchmarks.json` was rebuilt**, because its `system.endpoints` block is `scripts/count_endpoints.py` run over this app and a test asserts the committed numbers equal the live ones. Its `recorded` provenance still names the entry that introduced the block; the numbers under it are recomputed on every build and verified against the app, so they are not a measurement that was taken on that date and left
   **No route was renamed and none changed its guard.** The nine behind the key are the same nine
+### Change: the last three endpoints that take a repository ID say the same thing
+- Value: the previous entry gave the chat and the file list one sentence for a repository the server no longer has. Three endpoints were still answering the old way, each with its own copy of the same four lines:
+
+  ```python
+  state = state_store.get(request.repo_id)
+  if state is None:
+      raise HTTPException(status_code=404, detail="Repository not found")
+  ```
+
+  `/repo-overview`, `/dependencies/graph` and `/dependencies` now call `known_repo_state`, so every endpoint that takes a repository ID answers an unknown one with `This session expired, please index the repository again.`, still 404. Two of the three are user-facing - the overview panel and the graph tab both call theirs on every workspace load.
+
+  **The grep, and what was done with each hit.** Every `not found` / `not indexed` / `404` wording in `codeatlas/` tied to a repository ID:
+
+  | where | wording | verdict |
+  |---|---|---|
+  | `overview_controller.py:19` | `Repository not found` | **fixed** - user-facing, `/repo-overview` |
+  | `dependency_controller.py:58` | `Repository not found` | **fixed** - user-facing, `/dependencies/graph` |
+  | `dependency_controller.py:33` | `Repository not found` | **fixed** - admin `/dependencies`; same cause, same cure, and leaving one copy behind is how the next one gets added |
+  | `dependency_controller.py:37` | `Node not found` | left - keyed by `node_id` inside a repository that **is** here; re-indexing does not fix it |
+  | `files_controller.py:145` | `File not found` | left - same shape, keyed by `file_path` |
+  | `explain_service.py:30` | `Repository not found.` (an `ExplainResult.summary`, not an HTTP detail) | left - **unreachable through the API**: `explain_controller` calls `require_known_repo` first, and `tests/test_unknown_repo.py` asserts the service is never entered for an unknown ID |
+  | `repo_analyst_agent.py:19` | `Error: Repository state not found. Please analyze the repo first.` | left - same reason: the analyst only runs in repo mode, which `/ask` and `/ask/stream` guard before the orchestrator is called |
+  | `git_loader.py:29` | `Couldn't access that repository. Check the URL is correct and that the repository is public...` | left, and **must** stay - this is a GitHub URL that cannot be cloned, not a repository ID the server has forgotten. Offering "index it again" for a private or misspelled repository would send the visitor round a loop that cannot end |
+
+  The last one is the reason the website matches on the whole sentence rather than on `"not found"`: two of these failures look alike and only one of them has an action behind it.
+- Command: `python -m pytest -q` -> **1502 passed**, 1 skipped (was 1496; 6 new); `python -m pytest tests/test_session_expired.py -q` -> 18 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (115 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is a fake holding one repository with a two-node import graph
+- Date: 2026-10-17
+- Commit: 03438be
+- Notes: **`/search` takes a repository ID and was left alone.** It has no not-found wording to fix because it never looks the repository up: it embeds the query and asks the index directly, which is what the endpoint is for, and an unknown ID gets 200 with no results. Gating it on the state store would make an index-level debug tool depend on something other than the index. It is named as the one exemption in the enumeration test that follows
+  **The two "still here" paths gained tests too**, because this change replaced a lookup those endpoints were already doing: `/repo-overview` and `/dependencies/graph` are asserted to answer 200 for a repository that is present, and `/dependencies` to still say `Node not found` for a node that is not
+  **No status code changed.** All three were 404 before and are 404 now
