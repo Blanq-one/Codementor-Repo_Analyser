@@ -12,6 +12,7 @@ repo_guard.py and fails if the website's copy of it drifts.
 
 from types import SimpleNamespace
 
+import networkx as nx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -55,6 +56,7 @@ class FakeStateStore:
                 files=[SourceFile(path="src/app.py", language="python", size_bytes=6)],
                 functions=[],
             ),
+            import_graph=nx.DiGraph([("src/app.py", "src/db.py")]),
             root_path="",
         )
 
@@ -70,7 +72,9 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-# Every endpoint that takes a repo_id and guards it: the chat paths and the file paths.
+# Every endpoint that takes a repo_id and guards it: the chat paths, the file paths, and the
+# two panels beside them. tests/test_repo_id_routes.py discovers this list from the app itself
+# rather than restating it, so a new route cannot quietly answer with a wording of its own.
 GUARDED = [
     ("/ask", {"question": "what does this do?"}),
     ("/ask/stream", {"question": "what does this do?"}),
@@ -78,6 +82,9 @@ GUARDED = [
     ("/generate-code", {"prompt": "add a test"}),
     ("/files", {}),
     ("/files/content", {"file_path": "src/app.py"}),
+    ("/repo-overview", {}),
+    ("/dependencies/graph", {}),
+    ("/dependencies", {"node_id": "src/app.py"}),
 ]
 
 
@@ -137,3 +144,16 @@ def test_a_missing_file_in_a_live_repository_is_still_a_missing_file(client: Tes
     response = client.post("/files/content", json={"repo_id": KNOWN, "file_path": "nope.py"})
     assert response.status_code == 404
     assert response.json() == {"detail": "File not found"}
+
+
+def test_a_missing_node_in_a_live_repository_is_still_a_missing_node(client: TestClient) -> None:
+    """The same shape again on /dependencies: the repository is here, the node is not."""
+    response = client.post("/dependencies", json={"repo_id": KNOWN, "node_id": "nope.py"})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Node not found"}
+
+
+@pytest.mark.parametrize("path", ["/repo-overview", "/dependencies/graph"])
+def test_the_two_panels_are_served_for_a_live_repository(client: TestClient, path: str) -> None:
+    """The guard replaced a lookup these two were already doing; they still answer."""
+    assert client.post(path, json={"repo_id": KNOWN}).status_code == 200
