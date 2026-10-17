@@ -2899,3 +2899,37 @@ Every number or claim here comes from a command that can be re-run.
   **`/repo-overview` and `/dependencies/graph` were left alone.** Both take a repo_id and both have their own not-found wording, and neither is in the brief. They are the obvious next two, and doing them means deciding what the overview panel should show in their place - a bigger change than this one, with its own entry
   **The sentence is capitalised and ends with a period**; the brief quoted it lowercase and unpunctuated. It is rendered as a sentence to a visitor, in a chat bubble and in a sidebar, where the lowercase form reads as a defect. If the exact lowercase string is wanted it is one constant in `codeatlas/controllers/repo_guard.py`, and the TS test will require the website's copy to change with it
   **Nothing clears the offer once it is up.** Every later question fails the same way until the visitor takes it, so it stays; the page it navigates to is the one that resets the state
+### Feature: a liveness probe, open to the platform and costing nothing
+- Value: a host that restarts containers asks one route, every few seconds, whether the process is alive, and **this app had no route that was a fair answer to that question.** `/repos` and `/eval/stats` read state, `/metrics` needs the admin key and fails closed with 503 when none is configured, and `/analyze-repo` and `/ask` are rate limited. A probe pointed at any of them can fail for a reason that has nothing to do with the process being up, and the consequence is a platform restarting a healthy server.
+
+  `GET /healthz` and `HEAD /healthz`, both 200, both open, body `ok`.
+
+  **HEAD is declared, not inherited.** Starlette's plain `Route` adds HEAD when GET is present; FastAPI's `APIRoute` does not, so `@router.get` alone left a HEAD probe getting **405 from a healthy server** - verified before the fix:
+
+  ```
+  GET  /healthz -> 200 'ok'   text/plain
+  HEAD /healthz -> 405 ''     application/json
+  ```
+
+  **Cheap is pinned, not asserted in prose.** The route is cheap because there is nothing in it, and the way that quietly stops being true is a dependency or a parameter added later:
+
+  | test | what it pins |
+  |---|---|
+  | `test_the_route_has_no_dependencies` | `route.dependant.dependencies == []` - no auth check, no rate limit, nothing to resolve per request |
+  | `test_the_handler_takes_no_parameters` | the signature is empty: a `Request` or a config parameter is how reading state gets in, and there is nowhere to put one |
+  | `test_it_does_not_touch_the_repository_state` | `app.state.__dict__` is identical before and after a probe |
+  | `test_answering_repeatedly_changes_nothing` | 100 probes, one status and one body between them: no counter, no cache, no bucket |
+  | `test_it_reports_nothing_about_the_server` | the body is `ok` and under 16 bytes - not a status page, no version, no counts, no settings |
+  | `test_it_answers_when_no_key_is_configured_at_all` | 200 where the admin routes answer 503; an unset variable must not read as a dead process |
+
+  **Classified as open where the auth tests already classify everything.** `test_every_route_is_classified` asserts the app's whole route set equals the union of the sets the tests name, so a new route cannot arrive unclassified. It gained `PROBES`, and a new `OPEN = USER_FACING | PROBES` is what the no-key tests now run over. The split matters: `USER_FACING` is also the contract checked against `codementor-ui/lib/api.ts`, which must call nothing outside it, and the website does not call the probe.
+
+  That test also stopped filtering `HEAD` out of the route set, and `scripts/count_endpoints.py` stopped excluding it from the count, for the same reason the route needed it in the first place: **FastAPI never adds a HEAD of its own**, so a HEAD in `route.methods` was put there deliberately and is a route the app answers. Before this change the app had none. The inventory is now 21 routes, 12 open, 9 behind the key, 5 rate limited.
+- Command: `python -m pytest -q` -> **1496 passed**, 1 skipped (was 1481; 15 new); `python -m pytest tests/test_health_route.py tests/test_auth.py tests/test_count_endpoints.py -q` -> 62 passed; `python scripts/count_endpoints.py` -> 21 routes, 12 open; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (115 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No provider was called; the probe is exercised through `TestClient`, including 100 consecutive requests
+- Date: 2026-10-17
+- Commit: babde1f
+- Notes: **the probe is out of the OpenAPI schema.** One route answering two methods gets one operation id, and FastAPI warns about the duplicate *while generating the schema* - a `UserWarning` on every `/openapi.json` request. Setting `operation_id` does not help; it is used for both methods too. `include_in_schema=False` is the fix, and the cost is a route whose documentation is its name
+  **It is still counted by the metrics middleware.** That middleware is app-wide and labels by the matched route template, so a probe every few seconds adds one bounded series rather than unbounded cardinality. Exempting it would be a change to what `/metrics` reports, which is a different decision from adding a route
+  **`eval/benchmarks.json` was rebuilt**, because its `system.endpoints` block is `scripts/count_endpoints.py` run over this app and a test asserts the committed numbers equal the live ones. Its `recorded` provenance still names the entry that introduced the block; the numbers under it are recomputed on every build and verified against the app, so they are not a measurement that was taken on that date and left
+  **No route was renamed and none changed its guard.** The nine behind the key are the same nine
