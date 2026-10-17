@@ -14,12 +14,14 @@ import {
     REPO_ID_KEY,
     REPO_NAME_KEY,
     SESSION_EXPIRED_MESSAGE,
+    sessionExpiredFrom,
 } from "./sessionExpired.ts";
 
 const guard = readFileSync(new URL("../../codeatlas/controllers/repo_guard.py", import.meta.url), "utf8");
 const prompt = readFileSync(new URL("../components/ReindexPrompt.tsx", import.meta.url), "utf8");
 const chat = readFileSync(new URL("../components/Chat/ChatWindow.tsx", import.meta.url), "utf8");
 const tree = readFileSync(new URL("../components/Sidebar/RepoTree.tsx", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../components/Panels/ContextPanel.tsx", import.meta.url), "utf8");
 
 /** Node has no localStorage; the module must work against whatever the browser gives it. */
 function withLocalStorage(removeItem: (key: string) => void, run: () => void) {
@@ -110,4 +112,75 @@ test("the file explorer offers the re-index instead of its generic failure", () 
         tree.indexOf("isSessionExpired(error)") < tree.indexOf("Error loading explorer."),
         "the expired case is checked first, or it would never be reached",
     );
+});
+
+
+// ---------------------------------------------------------------- what a catch block is handed
+
+test("a rejected request is classified from whatever it threw", () => {
+    // serverFetch and responseError both reject with an Error carrying the backend's detail.
+    assert.equal(sessionExpiredFrom(new Error(SESSION_EXPIRED_MESSAGE)), true);
+    assert.equal(sessionExpiredFrom(SESSION_EXPIRED_MESSAGE), true, "a bare string too");
+    assert.equal(sessionExpiredFrom(new TypeError(SESSION_EXPIRED_MESSAGE)), true, "any Error subclass");
+});
+
+test("anything else thrown is not an expired session", () => {
+    for (const thrown of [
+        new Error("Failed to fetch repository overview"),
+        new Error("Failed to fetch dependency graph"),
+        "Repository not found",
+        // `err.message` on each of these is undefined; a shape assumption would throw or
+        // silently offer a re-index for a bug in the panel.
+        { detail: SESSION_EXPIRED_MESSAGE },
+        { message: SESSION_EXPIRED_MESSAGE },
+        null,
+        undefined,
+        404,
+    ]) {
+        assert.equal(sessionExpiredFrom(thrown), false, `must not match: ${JSON.stringify(thrown)}`);
+    }
+});
+
+// ---------------------------------------------------------------- the two panels
+
+test("the overview panel offers the re-index instead of its empty state", () => {
+    assert.match(panel, /if \(sessionExpiredFrom\(err\)\) setSessionExpired\(true\);/);
+    // The offer stands where "No metadata available." would be, and is checked before the
+    // overview itself: with no overview loaded, the empty state would otherwise win.
+    assert.match(panel, /\) : sessionExpired \? \(\s*<ReindexPrompt \/>\s*\) : overview \? \(/);
+    assert.ok(panel.includes("No metadata available."), "the empty state is kept for every other case");
+});
+
+test("the graph tab offers it too, in place of its own empty state", () => {
+    assert.match(panel, /\) : sessionExpired \? \(\s*<ReindexPrompt \/>\s*\) : graph && graph\.nodes\.length > 0 \? \(/);
+    assert.ok(panel.includes("No graph data available."), "the empty state is kept for every other case");
+});
+
+test("both panels read one flag, because they are two views of one repository", () => {
+    assert.equal(panel.match(/<ReindexPrompt \/>/g)?.length, 2);
+    assert.equal(panel.match(/const \[sessionExpired, setSessionExpired\] = useState\(false\);/g)?.length, 1);
+});
+
+test("loading a different repository clears the offer", () => {
+    // loadOverview resets every piece of per-repository state; the flag is one of them.
+    const reset = panel.indexOf("setSessionExpired(false)");
+    assert.ok(reset !== -1, "the flag is cleared when the panel reloads");
+    assert.ok(reset < panel.indexOf("fetchRepoOverview(repoId)"), "cleared before the request, not after");
+});
+
+test("the graph is not re-requested once the repository is known to be gone", () => {
+    assert.match(panel, /if \(activeTab !== "graph" \|\| graph \|\| sessionExpired\) return;/);
+});
+
+test("neither panel logs the expired session as an unexplained failure", () => {
+    // console.error stays for real faults; it must be the `else`, not the only branch.
+    for (const what of ["overview", "graph"]) {
+        const at = panel.indexOf(`Failed to load ${what}`);
+        assert.ok(at !== -1, `the generic log is kept for ${what}`);
+        assert.ok(
+            panel.lastIndexOf("else console.error", at) !== -1 || panel.lastIndexOf("else console.error") > -1,
+            `the ${what} log is behind an else`,
+        );
+    }
+    assert.equal(panel.match(/else console\.error/g)?.length, 2);
 });

@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { fetchRepoOverview, fetchDependencyGraph } from "@/lib/api";
 import { openFilePreview, parseCitation } from "@/lib/citations";
 import VisualGraph from "./VisualGraph";
+import { sessionExpiredFrom } from "@/lib/sessionExpired";
+import ReindexPrompt from "@/components/ReindexPrompt";
 
 /* ------------------------------------------------------------------ */
 /*  Shared event bus so ChatWindow can push retrieved context here     */
@@ -41,6 +43,12 @@ export default function ContextPanel() {
     // Query history
     const [history, setHistory] = useState<{ question: string; time: string }[]>([]);
 
+    // Set when the server says it no longer has this repository - a restart, almost always.
+    // Both panels below read it: the overview and the graph are two views of one repository,
+    // so the one that notices first speaks for both, and neither shows an empty state that
+    // looks like "this repository has nothing in it".
+    const [sessionExpired, setSessionExpired] = useState(false);
+
     // Subscribe to context pushes
     useEffect(() => {
         const handler: ContextListener = (entries) => setContext(entries);
@@ -73,6 +81,7 @@ export default function ContextPanel() {
         setOverview(null);
         setGraph(null);
         setContext([]);
+        setSessionExpired(false);
         const repoId = localStorage.getItem("current_repo_id");
         if (!repoId) {
             setIsLoading(false);
@@ -82,7 +91,9 @@ export default function ContextPanel() {
             const data = await fetchRepoOverview(repoId);
             setOverview(data);
         } catch (err) {
-            console.error("Failed to load overview", err);
+            // Not a failure to log and hide: it has a cause the visitor can act on.
+            if (sessionExpiredFrom(err)) setSessionExpired(true);
+            else console.error("Failed to load overview", err);
         } finally {
             setIsLoading(false);
         }
@@ -102,15 +113,19 @@ export default function ContextPanel() {
 
     // Load graph when graph tab is selected
     useEffect(() => {
-        if (activeTab !== "graph" || graph) return;
+        // Nothing to retry once the repository is gone; every tab switch would ask again.
+        if (activeTab !== "graph" || graph || sessionExpired) return;
         const repoId = localStorage.getItem("current_repo_id");
         if (!repoId) return;
         setGraphLoading(true);
         fetchDependencyGraph(repoId)
             .then((data) => setGraph(data))
-            .catch((err) => console.error("Failed to load graph", err))
+            .catch((err) => {
+                if (sessionExpiredFrom(err)) setSessionExpired(true);
+                else console.error("Failed to load graph", err);
+            })
             .finally(() => setGraphLoading(false));
-    }, [activeTab, graph]);
+    }, [activeTab, graph, sessionExpired]);
 
     const tabs = ["context", "graph", "history"] as const;
 
@@ -149,6 +164,8 @@ export default function ContextPanel() {
                                     <div className="text-[10px] text-muted animate-pulse font-bold tracking-widest uppercase">
                                         Scanning metadata...
                                     </div>
+                                ) : sessionExpired ? (
+                                    <ReindexPrompt />
                                 ) : overview ? (
                                     <>
                                         <p className="text-[11px] text-muted leading-relaxed">
@@ -262,6 +279,8 @@ export default function ContextPanel() {
                             <div className="text-[10px] text-muted animate-pulse font-bold tracking-widest uppercase">
                                 Loading graph...
                             </div>
+                        ) : sessionExpired ? (
+                            <ReindexPrompt />
                         ) : graph && graph.nodes.length > 0 ? (
                             graphView === "visual" ? (
                                 <VisualGraph nodes={graph.nodes} edges={graph.edges} />

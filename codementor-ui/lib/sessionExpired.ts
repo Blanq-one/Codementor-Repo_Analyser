@@ -34,6 +34,19 @@ export function isSessionExpired(message: string | null | undefined): boolean {
 }
 
 /**
+ * Whether a rejected request failed because the repository is gone.
+ *
+ * `serverFetch` rejects with an Error carrying the backend's `detail`, but a caller catching
+ * a request can be handed anything at all, and `err.message` on a non-Error is `undefined`.
+ * One place decides, so a panel's catch block is a call rather than a shape assumption.
+ */
+export function sessionExpiredFrom(error: unknown): boolean {
+    if (error instanceof Error) return isSessionExpired(error.message);
+    if (typeof error === "string") return isSessionExpired(error);
+    return false;
+}
+
+/**
  * Forget the repository this tab was pointing at, so the landing page does not send it back.
  *
  * Called when the visitor accepts the offer. localStorage can throw (private mode, blocked
