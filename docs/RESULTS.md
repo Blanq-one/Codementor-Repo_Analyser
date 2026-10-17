@@ -2868,3 +2868,34 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **no default changes and no behaviour changes.** This writes one line to the log at startup; nothing reads it back and no request path touches it
   **`llm_provider` is read but not printed.** It is what `reasoning_effort_kwargs` checks alongside the model name, so it is in the allowlist. Printing it was left out because the brief named six settings and because the yes/no already carries the only consequence it has here
   **The settings this does not name are the ones nothing has had to ask twice**: the BM25 parameters, the window sizes, the per-request limits, the timeouts. A line that listed every field would be read by nobody, which is the failure mode of the config dump this is deliberately not
+### Change: the expired-session 404, said once and offered a way out
+- Value: the index lives in the server process; `current_repo_id` lives in the browser's localStorage. The second outlives the first, so **a restart - a free-tier sleep, a deploy - leaves an open workspace whose every request is for a repository that is gone.** What the visitor got depended on which request they made first:
+
+  | path | before | after |
+  |---|---|---|
+  | `/ask`, `/ask/stream`, `/explain`, `/generate-code` | 404 `This repository is not indexed on the server. It may have been removed when the server restarted. Go back to the home page and index it again.` -- rendered by the chat as `**Error:** ...` | 404 `This session expired, please index the repository again.` |
+  | `/files`, `/files/content` | 404 `Repository not found` -- rendered by the sidebar as `Error loading explorer.` | the same sentence |
+
+  Two wordings for one cause, and neither reached a visitor as anything but a failure. The file paths were not even going through the guard: `files_controller` did its own `state_store.get(...) is None` check with its own message, twice.
+
+  **One sentence, raised from one place.** `known_repo_state` returns the state or raises the 404, and `require_known_repo` is now that function with the result thrown away, so the chat paths are unchanged and the file paths get the same sentence from the same line of code without looking the repository up twice.
+
+  **The website matches on it and offers the one action that fixes it.** `lib/sessionExpired.ts` holds the sentence and `isSessionExpired`; the chat shows the sentence as itself rather than behind `**Error:**` and puts an *Index the repository again* button above the input, and the file explorer replaces `Error loading explorer.` with the same offer. The button **forgets `current_repo_id` and `current_repo_name` before navigating**, so the landing page opens ready to index rather than listing the repository that is no longer there.
+
+  **Matching is on the whole sentence, trimmed and case-insensitive, and on nothing less.** `includes("not found")` or `includes("repository")` would also fire on a missing file or a bad URL, and offering to re-index is the wrong answer to both. A test asserts that `File not found`, `Repository not found`, the unreachable-server message, the quota message, the empty string, `null`, `undefined` and the sentence wrapped in other text all fail to match.
+
+  | test | what it pins |
+  |---|---|
+  | `test_a_repository_the_server_no_longer_has_gets_the_message` | all six guarded endpoints -- four chat, two files -- answer 404 with this detail |
+  | `test_the_chat_and_the_file_list_say_exactly_the_same_thing` | the set of details across those six has **one** element; an endpoint wording it differently is an endpoint whose failure offers no way out |
+  | `test_the_404_arrives_before_any_stream_event` | status 404, `content-type: application/json`, and no `data:` anywhere in the body |
+  | `test_a_missing_file_in_a_live_repository_is_still_a_missing_file` | the other 404 from `/files/content` still says `File not found`; only one of the two is fixed by re-indexing |
+  | `the sentence is the backend's, character for character` (TS) | `sessionExpired.test.ts` reads `SESSION_EXPIRED` out of `codeatlas/controllers/repo_guard.py` and compares; the two cannot drift |
+- Command: `python -m pytest -q` -> **1481 passed**, 1 skipped (was 1469; 12 new); `python -m pytest tests/test_session_expired.py tests/test_unknown_repo.py -q` -> 21 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (206 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (**115 passed**, was 106), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is a fake holding one repository, so "still here" and "gone" are the same code path with a different id
+- Date: 2026-10-17
+- Commit: 5c21f3b
+- Notes: **the status code did not change and the order did not change.** It was 404 before and it is 404 now, and on `/ask/stream` it is still raised in the handler before the `StreamingResponse` is constructed, which is what keeps `response.ok` false on the website instead of making the browser parse a 200 to discover it failed
+  **`/repo-overview` and `/dependencies/graph` were left alone.** Both take a repo_id and both have their own not-found wording, and neither is in the brief. They are the obvious next two, and doing them means deciding what the overview panel should show in their place - a bigger change than this one, with its own entry
+  **The sentence is capitalised and ends with a period**; the brief quoted it lowercase and unpunctuated. It is rendered as a sentence to a visitor, in a chat bubble and in a sidebar, where the lowercase form reads as a defect. If the exact lowercase string is wanted it is one constant in `codeatlas/controllers/repo_guard.py`, and the TS test will require the website's copy to change with it
+  **Nothing clears the offer once it is up.** Every later question fails the same way until the visitor takes it, so it stays; the page it navigates to is the one that resets the state
