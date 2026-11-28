@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fetchFiles } from "@/lib/api";
+import { isSessionExpired } from "@/lib/sessionExpired";
+import ReindexPrompt from "@/components/ReindexPrompt";
 
 interface FileNode {
     name: string;
@@ -207,6 +209,12 @@ export default function RepoTree() {
                 ))}
             </div>
         );
+
+    // A restart leaves this tab holding a repository id the server has forgotten. That is
+    // not "error loading explorer": it has a cause the visitor can act on, so say it and
+    // offer the action instead of the generic failure.
+    if (isSessionExpired(error))
+        return <ReindexPrompt className="m-2" />;
 
     if (error)
         return (

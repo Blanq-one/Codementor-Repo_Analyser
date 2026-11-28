@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 
 from codeatlas.app.di import get_repo_state_store
+from codeatlas.controllers.repo_guard import known_repo_state
 from codeatlas.schemas.files import (
     FileContentRequest,
     FileContentResponse,
@@ -20,9 +21,7 @@ def list_files(
     request: ListFilesRequest,
     state_store: RepoStateStore = Depends(get_repo_state_store),
 ) -> ListFilesResponse:
-    state = state_store.get(request.repo_id)
-    if state is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+    state = known_repo_state(state_store, request.repo_id)
 
     files = []
     root_path = Path(state.root_path) if state.root_path else None
@@ -116,9 +115,7 @@ def get_file_content(
     request: FileContentRequest,
     state_store: RepoStateStore = Depends(get_repo_state_store),
 ) -> FileContentResponse:
-    state = state_store.get(request.repo_id)
-    if state is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+    state = known_repo_state(state_store, request.repo_id)
 
     # Search in .codeatlas/repos/<id>/ first, then root_path
     roots: list[Path] = []

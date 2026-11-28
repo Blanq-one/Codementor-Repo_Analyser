@@ -10,7 +10,7 @@ from codeatlas.app.di import (
     get_repo_state_store,
 )
 from codeatlas.app.main import create_app
-from codeatlas.controllers.repo_guard import REPO_NOT_FOUND
+from codeatlas.controllers.repo_guard import SESSION_EXPIRED
 from codeatlas.services.agents.types import AnswerResult, GenerateResult
 from codeatlas.services.qa.answer_service import GroundedAnswer
 from codeatlas.utils.config import AppConfig
@@ -101,7 +101,7 @@ def test_unknown_repo_returns_404_without_calling_model(
 ) -> None:
     response = client.post(path, json={**body, "repo_id": "does-not-exist"})
     assert response.status_code == 404
-    assert response.json() == {"detail": REPO_NOT_FOUND}
+    assert response.json() == {"detail": SESSION_EXPIRED}
     assert spy.calls == []
 
 

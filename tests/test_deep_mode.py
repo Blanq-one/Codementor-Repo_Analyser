@@ -180,10 +180,10 @@ def test_agent_details_carry_no_visitor_text(env) -> None:
 
 def test_deep_mode_adds_no_new_route() -> None:
     """Deep mode is a field on /ask/stream, so tests/test_auth.py needs no new entry."""
-    from test_auth import ADMIN, CONFIG, USER_FACING
+    from test_auth import ADMIN, CONFIG, OPEN
 
     from codeatlas.app.main import create_app
 
     app = create_app(CONFIG)
-    routes = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ()) if m != "HEAD"}
-    assert routes == USER_FACING | ADMIN
+    routes = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ())}
+    assert routes == OPEN | ADMIN

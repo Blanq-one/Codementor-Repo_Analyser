@@ -33,6 +33,8 @@ import { newChatSessionId } from "@/lib/chatSession";
 import { pushRetrievedContext } from "@/components/Panels/ContextPanel";
 import { readSuggestedQuestions, SUGGESTIONS_STORAGE_KEY } from "@/lib/example";
 import { getServerStatus, subscribeServerStatus, WAKING_MESSAGE } from "@/lib/serverRequest";
+import { isSessionExpired } from "@/lib/sessionExpired";
+import ReindexPrompt from "@/components/ReindexPrompt";
 
 const subscribeToStorage = (onChange: () => void) => {
     window.addEventListener("storage", onChange);
@@ -60,6 +62,10 @@ export default function ChatWindow() {
     const [streamStatus, setStreamStatus] = useState<ChatStatus | null>(null);
     // Fast is the default. Deep runs the planned five-agent pipeline and shows each step.
     const [deepMode, setDeepMode] = useState(false);
+    // Set once the server has said this repository is gone — almost always a restart. The
+    // offer to index it again stays up from then on, because every later question fails the
+    // same way until the visitor takes it.
+    const [sessionExpired, setSessionExpired] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -194,13 +200,17 @@ export default function ChatWindow() {
                 },
                 onError: (error: string) => {
                     setStreamStatus(null);
+                    const expired = isSessionExpired(error);
+                    if (expired) setSessionExpired(true);
                     setMessages((prev) => {
                         const updated = [...prev];
                         const last = updated[updated.length - 1];
                         if (last && last.role !== "user") {
                             updated[updated.length - 1] = {
                                 ...last,
-                                content: `**Error:** ${error}`,
+                                // The expired-session sentence is the message, not a fault
+                                // report: it is shown as itself, with the offer below.
+                                content: expired ? error : `**Error:** ${error}`,
                             };
                         }
                         return updated;
@@ -213,16 +223,21 @@ export default function ChatWindow() {
                     ? err
                     : err?.message ||
                       "I encountered an issue connecting to the backend. Please ensure the FastAPI server is running.";
+            // The 404 for a repository the server no longer has is thrown here, not streamed:
+            // it is answered before the stream opens, so askQuestionStream rejects with it.
+            const expired = isSessionExpired(errMsg);
+            if (expired) setSessionExpired(true);
+            const content = expired ? errMsg : `**Error:** ${errMsg}`;
             setMessages((prev) => {
                 const updated = [...prev];
                 const last = updated[updated.length - 1];
                 if (last && last.role !== "user") {
                     updated[updated.length - 1] = {
                         ...last,
-                        content: `**Error:** ${errMsg}`,
+                        content,
                     };
                 } else {
-                    updated.push({ role: "mentor", content: `**Error:** ${errMsg}` });
+                    updated.push({ role: "mentor", content });
                 }
                 return updated;
             });
@@ -334,6 +349,15 @@ export default function ChatWindow() {
                     </div>
                 )}
             </div>
+
+            {/* The repository this tab points at is gone; offer the one thing that fixes it. */}
+            {sessionExpired && (
+                <div className="px-4 pb-1">
+                    <div className="max-w-3xl mx-auto">
+                        <ReindexPrompt />
+                    </div>
+                </div>
+            )}
 
             {/* Input */}
             <div className="p-4 bg-background border-t border-border">

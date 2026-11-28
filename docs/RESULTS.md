@@ -2836,3 +2836,196 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **nothing here was failing.** This is consistency and coverage, not a fix, and it is recorded separately from the two fixes for that reason
   **Two tests stopped reaching into the object.** `pacer.window = [(time.monotonic() - 120, 6000)]` built the window by hand against the real clock; they call `record` and move the fake clock instead, which exercises `record` as well and states the ageing in seconds the test owns
   **The two pacers are still two pacers.** They have different fields (`budget`/`window` against `limit`/`spends`), different estimate rules and different waiting strategies -- one sleeps out the oldest entry, the other polls once a second. This change makes them consistent about the clock and nothing else; merging them is a bigger change than either of these entries, and the two scripts that would have to agree on an estimate rule have not been shown to want the same one
+### Change: one startup line saying what this server is actually configured to do
+- Value: six settings decide what a question costs and what it returns -- which embedder is running, what a record is, whether BM25 is fused in, which chat path answers, which model, and whether `reasoning_effort` reaches it -- and **not one of them was in the log**. Working out what a deployment was doing meant reading its environment variables against the defaults in `codeatlas/utils/config.py`, which is exactly the comparison the running server can do for itself. `create_app` now logs one INFO line beside the rate-limiting line that was already there:
+
+  ```
+  Effective settings: embedding_provider=hash, record_format=structured, bm25=on, chat_mode=legacy, llm_model=openai/gpt-oss-20b, reasoning_effort=unset (sent for this model: no)
+  ```
+
+  **The two index kinds are named separately when they disagree**, because under the `cloudflare` provider both exist at once -- the semantic index and the hash fallback built from the same records -- and docs/RESULTS.md is the reason they differ: cloudflare is pinned to whole records with fusion off, hash is structured with fusion on. A line naming one of them would be wrong exactly where it is most useful:
+
+  ```
+  Effective settings: embedding_provider=cloudflare, record_format=cloudflare:whole+hash:structured, bm25=cloudflare:off+hash:on, chat_mode=legacy, llm_model=openai/gpt-oss-20b, reasoning_effort=low (sent for this model: yes)
+  ```
+
+  When the kinds agree the bare value is printed once, so the `kind:value` form appears only when there is a disagreement to show.
+
+  **`reasoning_effort` is reported with whether it will be sent, and the yes/no is the request body itself.** `reasoning_effort_kwargs(config)` -- the same function the Groq client is constructed with -- decides it, rather than a second copy of its rule. Sending the parameter needs the provider to be `groq` *and* the model to be one of the two Groq documents, and the setting is the one thing in the line that can be set and still not be in effect; a line that said "high" without saying whether it arrives would be the one thing worth logging that it got wrong. 36 combinations of provider, model and effort assert that the flag and `reasoning_effort_kwargs` agree.
+
+  **Nothing secret can appear in it, by construction and not by care.** The line is built from a fixed list of `AppConfig` fields named one at a time; there is no loop over the config, no `asdict`, no `repr`. `api_key` is not among them, and the Cloudflare pair is not on `AppConfig` at all -- it lives in `CloudflareCredentials`, which `startup_log.py` does not import. Two tests hold that shut:
+
+  | test | what it pins |
+  |---|---|
+  | `test_no_configured_secret_reaches_the_line` | `api_key`, `GROQ_API_KEY`, `OPENAI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` all set to one sentinel; the sentinel is not in the line, and neither are the words `api_key`, `token` or `account` |
+  | `test_the_line_reads_only_the_fields_it_is_allowed_to` | a recording stand-in for `AppConfig` reports every attribute the line touched: it is a subset of a seven-name list, and across four configurations the union **equals** that list, so the allowlist cannot quietly grow room for a field to hide in |
+
+  The second is the one that matters. A value test only rejects the secrets someone thought to name; the recorder rejects reading any field that was not deliberately added, which is the question "can this carry a credential?" asked once, by whoever adds the field.
+- Command: `python -m pytest -q` -> **1469 passed**, 1 skipped (was 1396; 73 new, most of them parametrised); `python -m pytest tests/test_startup_settings_line.py -q` -> 73 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (205 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (106 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No provider was called and no server was started; the line is built from an `AppConfig` in memory
+- Date: 2026-10-17
+- Commit: a69415e
+- Notes: **no default changes and no behaviour changes.** This writes one line to the log at startup; nothing reads it back and no request path touches it
+  **`llm_provider` is read but not printed.** It is what `reasoning_effort_kwargs` checks alongside the model name, so it is in the allowlist. Printing it was left out because the brief named six settings and because the yes/no already carries the only consequence it has here
+  **The settings this does not name are the ones nothing has had to ask twice**: the BM25 parameters, the window sizes, the per-request limits, the timeouts. A line that listed every field would be read by nobody, which is the failure mode of the config dump this is deliberately not
+### Change: the expired-session 404, said once and offered a way out
+- Value: the index lives in the server process; `current_repo_id` lives in the browser's localStorage. The second outlives the first, so **a restart - a free-tier sleep, a deploy - leaves an open workspace whose every request is for a repository that is gone.** What the visitor got depended on which request they made first:
+
+  | path | before | after |
+  |---|---|---|
+  | `/ask`, `/ask/stream`, `/explain`, `/generate-code` | 404 `This repository is not indexed on the server. It may have been removed when the server restarted. Go back to the home page and index it again.` -- rendered by the chat as `**Error:** ...` | 404 `This session expired, please index the repository again.` |
+  | `/files`, `/files/content` | 404 `Repository not found` -- rendered by the sidebar as `Error loading explorer.` | the same sentence |
+
+  Two wordings for one cause, and neither reached a visitor as anything but a failure. The file paths were not even going through the guard: `files_controller` did its own `state_store.get(...) is None` check with its own message, twice.
+
+  **One sentence, raised from one place.** `known_repo_state` returns the state or raises the 404, and `require_known_repo` is now that function with the result thrown away, so the chat paths are unchanged and the file paths get the same sentence from the same line of code without looking the repository up twice.
+
+  **The website matches on it and offers the one action that fixes it.** `lib/sessionExpired.ts` holds the sentence and `isSessionExpired`; the chat shows the sentence as itself rather than behind `**Error:**` and puts an *Index the repository again* button above the input, and the file explorer replaces `Error loading explorer.` with the same offer. The button **forgets `current_repo_id` and `current_repo_name` before navigating**, so the landing page opens ready to index rather than listing the repository that is no longer there.
+
+  **Matching is on the whole sentence, trimmed and case-insensitive, and on nothing less.** `includes("not found")` or `includes("repository")` would also fire on a missing file or a bad URL, and offering to re-index is the wrong answer to both. A test asserts that `File not found`, `Repository not found`, the unreachable-server message, the quota message, the empty string, `null`, `undefined` and the sentence wrapped in other text all fail to match.
+
+  | test | what it pins |
+  |---|---|
+  | `test_a_repository_the_server_no_longer_has_gets_the_message` | all six guarded endpoints -- four chat, two files -- answer 404 with this detail |
+  | `test_the_chat_and_the_file_list_say_exactly_the_same_thing` | the set of details across those six has **one** element; an endpoint wording it differently is an endpoint whose failure offers no way out |
+  | `test_the_404_arrives_before_any_stream_event` | status 404, `content-type: application/json`, and no `data:` anywhere in the body |
+  | `test_a_missing_file_in_a_live_repository_is_still_a_missing_file` | the other 404 from `/files/content` still says `File not found`; only one of the two is fixed by re-indexing |
+  | `the sentence is the backend's, character for character` (TS) | `sessionExpired.test.ts` reads `SESSION_EXPIRED` out of `codeatlas/controllers/repo_guard.py` and compares; the two cannot drift |
+- Command: `python -m pytest -q` -> **1481 passed**, 1 skipped (was 1469; 12 new); `python -m pytest tests/test_session_expired.py tests/test_unknown_repo.py -q` -> 21 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (206 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (**115 passed**, was 106), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is a fake holding one repository, so "still here" and "gone" are the same code path with a different id
+- Date: 2026-10-17
+- Commit: 5c21f3b
+- Notes: **the status code did not change and the order did not change.** It was 404 before and it is 404 now, and on `/ask/stream` it is still raised in the handler before the `StreamingResponse` is constructed, which is what keeps `response.ok` false on the website instead of making the browser parse a 200 to discover it failed
+  **`/repo-overview` and `/dependencies/graph` were left alone.** Both take a repo_id and both have their own not-found wording, and neither is in the brief. They are the obvious next two, and doing them means deciding what the overview panel should show in their place - a bigger change than this one, with its own entry
+  **The sentence is capitalised and ends with a period**; the brief quoted it lowercase and unpunctuated. It is rendered as a sentence to a visitor, in a chat bubble and in a sidebar, where the lowercase form reads as a defect. If the exact lowercase string is wanted it is one constant in `codeatlas/controllers/repo_guard.py`, and the TS test will require the website's copy to change with it
+  **Nothing clears the offer once it is up.** Every later question fails the same way until the visitor takes it, so it stays; the page it navigates to is the one that resets the state
+### Feature: a liveness probe, open to the platform and costing nothing
+- Value: a host that restarts containers asks one route, every few seconds, whether the process is alive, and **this app had no route that was a fair answer to that question.** `/repos` and `/eval/stats` read state, `/metrics` needs the admin key and fails closed with 503 when none is configured, and `/analyze-repo` and `/ask` are rate limited. A probe pointed at any of them can fail for a reason that has nothing to do with the process being up, and the consequence is a platform restarting a healthy server.
+
+  `GET /healthz` and `HEAD /healthz`, both 200, both open, body `ok`.
+
+  **HEAD is declared, not inherited.** Starlette's plain `Route` adds HEAD when GET is present; FastAPI's `APIRoute` does not, so `@router.get` alone left a HEAD probe getting **405 from a healthy server** - verified before the fix:
+
+  ```
+  GET  /healthz -> 200 'ok'   text/plain
+  HEAD /healthz -> 405 ''     application/json
+  ```
+
+  **Cheap is pinned, not asserted in prose.** The route is cheap because there is nothing in it, and the way that quietly stops being true is a dependency or a parameter added later:
+
+  | test | what it pins |
+  |---|---|
+  | `test_the_route_has_no_dependencies` | `route.dependant.dependencies == []` - no auth check, no rate limit, nothing to resolve per request |
+  | `test_the_handler_takes_no_parameters` | the signature is empty: a `Request` or a config parameter is how reading state gets in, and there is nowhere to put one |
+  | `test_it_does_not_touch_the_repository_state` | `app.state.__dict__` is identical before and after a probe |
+  | `test_answering_repeatedly_changes_nothing` | 100 probes, one status and one body between them: no counter, no cache, no bucket |
+  | `test_it_reports_nothing_about_the_server` | the body is `ok` and under 16 bytes - not a status page, no version, no counts, no settings |
+  | `test_it_answers_when_no_key_is_configured_at_all` | 200 where the admin routes answer 503; an unset variable must not read as a dead process |
+
+  **Classified as open where the auth tests already classify everything.** `test_every_route_is_classified` asserts the app's whole route set equals the union of the sets the tests name, so a new route cannot arrive unclassified. It gained `PROBES`, and a new `OPEN = USER_FACING | PROBES` is what the no-key tests now run over. The split matters: `USER_FACING` is also the contract checked against `codementor-ui/lib/api.ts`, which must call nothing outside it, and the website does not call the probe.
+
+  That test also stopped filtering `HEAD` out of the route set, and `scripts/count_endpoints.py` stopped excluding it from the count, for the same reason the route needed it in the first place: **FastAPI never adds a HEAD of its own**, so a HEAD in `route.methods` was put there deliberately and is a route the app answers. Before this change the app had none. The inventory is now 21 routes, 12 open, 9 behind the key, 5 rate limited.
+- Command: `python -m pytest -q` -> **1496 passed**, 1 skipped (was 1481; 15 new); `python -m pytest tests/test_health_route.py tests/test_auth.py tests/test_count_endpoints.py -q` -> 62 passed; `python scripts/count_endpoints.py` -> 21 routes, 12 open; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (115 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No provider was called; the probe is exercised through `TestClient`, including 100 consecutive requests
+- Date: 2026-10-17
+- Commit: babde1f
+- Notes: **the probe is out of the OpenAPI schema.** One route answering two methods gets one operation id, and FastAPI warns about the duplicate *while generating the schema* - a `UserWarning` on every `/openapi.json` request. Setting `operation_id` does not help; it is used for both methods too. `include_in_schema=False` is the fix, and the cost is a route whose documentation is its name
+  **It is still counted by the metrics middleware.** That middleware is app-wide and labels by the matched route template, so a probe every few seconds adds one bounded series rather than unbounded cardinality. Exempting it would be a change to what `/metrics` reports, which is a different decision from adding a route
+  **`eval/benchmarks.json` was rebuilt**, because its `system.endpoints` block is `scripts/count_endpoints.py` run over this app and a test asserts the committed numbers equal the live ones. Its `recorded` provenance still names the entry that introduced the block; the numbers under it are recomputed on every build and verified against the app, so they are not a measurement that was taken on that date and left
+  **No route was renamed and none changed its guard.** The nine behind the key are the same nine
+### Change: the last three endpoints that take a repository ID say the same thing
+- Value: the previous entry gave the chat and the file list one sentence for a repository the server no longer has. Three endpoints were still answering the old way, each with its own copy of the same four lines:
+
+  ```python
+  state = state_store.get(request.repo_id)
+  if state is None:
+      raise HTTPException(status_code=404, detail="Repository not found")
+  ```
+
+  `/repo-overview`, `/dependencies/graph` and `/dependencies` now call `known_repo_state`, so every endpoint that takes a repository ID answers an unknown one with `This session expired, please index the repository again.`, still 404. Two of the three are user-facing - the overview panel and the graph tab both call theirs on every workspace load.
+
+  **The grep, and what was done with each hit.** Every `not found` / `not indexed` / `404` wording in `codeatlas/` tied to a repository ID:
+
+  | where | wording | verdict |
+  |---|---|---|
+  | `overview_controller.py:19` | `Repository not found` | **fixed** - user-facing, `/repo-overview` |
+  | `dependency_controller.py:58` | `Repository not found` | **fixed** - user-facing, `/dependencies/graph` |
+  | `dependency_controller.py:33` | `Repository not found` | **fixed** - admin `/dependencies`; same cause, same cure, and leaving one copy behind is how the next one gets added |
+  | `dependency_controller.py:37` | `Node not found` | left - keyed by `node_id` inside a repository that **is** here; re-indexing does not fix it |
+  | `files_controller.py:145` | `File not found` | left - same shape, keyed by `file_path` |
+  | `explain_service.py:30` | `Repository not found.` (an `ExplainResult.summary`, not an HTTP detail) | left - **unreachable through the API**: `explain_controller` calls `require_known_repo` first, and `tests/test_unknown_repo.py` asserts the service is never entered for an unknown ID |
+  | `repo_analyst_agent.py:19` | `Error: Repository state not found. Please analyze the repo first.` | left - same reason: the analyst only runs in repo mode, which `/ask` and `/ask/stream` guard before the orchestrator is called |
+  | `git_loader.py:29` | `Couldn't access that repository. Check the URL is correct and that the repository is public...` | left, and **must** stay - this is a GitHub URL that cannot be cloned, not a repository ID the server has forgotten. Offering "index it again" for a private or misspelled repository would send the visitor round a loop that cannot end |
+
+  The last one is the reason the website matches on the whole sentence rather than on `"not found"`: two of these failures look alike and only one of them has an action behind it.
+- Command: `python -m pytest -q` -> **1502 passed**, 1 skipped (was 1496; 6 new); `python -m pytest tests/test_session_expired.py -q` -> 18 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (115 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is a fake holding one repository with a two-node import graph
+- Date: 2026-10-17
+- Commit: 03438be
+- Notes: **`/search` takes a repository ID and was left alone.** It has no not-found wording to fix because it never looks the repository up: it embeds the query and asks the index directly, which is what the endpoint is for, and an unknown ID gets 200 with no results. Gating it on the state store would make an index-level debug tool depend on something other than the index. It is named as the one exemption in the enumeration test that follows
+  **The two "still here" paths gained tests too**, because this change replaced a lookup those endpoints were already doing: `/repo-overview` and `/dependencies/graph` are asserted to answer 200 for a repository that is present, and `/dependencies` to still say `Node not found` for a node that is not
+  **No status code changed.** All three were 404 before and are 404 now
+### Change: the overview panel and the graph tab stop hiding the expired session in the console
+- Value: both of the right-hand panel's loaders ended in `console.error`, so after a restart the visitor saw:
+
+  ```
+  No metadata available.
+  No graph data available.
+  ```
+
+  **An empty repository and a forgotten one looked identical**, and the one action that fixes it was in a console nobody has open. Both now render the same `ReindexPrompt` the chat and the file explorer show - the server's sentence and the *Index the repository again* button.
+
+  **One flag, not two.** The overview and the dependency graph are two views of one repository, so whichever request notices first speaks for both; the graph tab shows the offer on arrival rather than making the visitor wait for a second failure. It follows that the flag is cleared when a different repository loads (before the request, in `loadOverview`, beside the other per-repository resets), and that the graph is **not** re-requested once the repository is known to be gone - the effect's guard is `activeTab !== "graph" || graph || sessionExpired`, where before every tab switch would have asked again.
+
+  **`sessionExpiredFrom(error)` was added because a catch block is handed whatever was thrown.** `serverFetch` and `responseError` reject with an `Error` carrying the backend's `detail`, but `err.message` on a non-Error is `undefined`, and `{ detail: "..." }` or `{ message: "..." }` are the shapes a panel would be wrong about. One function decides, and it is tested against `Error`, a bare string, an `Error` subclass, two plausible object shapes, `null`, `undefined` and a number.
+
+  | test | what it pins |
+  |---|---|
+  | `a rejected request is classified from whatever it threw` | `Error`, `TypeError` and a bare string all match |
+  | `anything else thrown is not an expired session` | the eight shapes above do not, including `{ detail: <the sentence> }` |
+  | `the overview panel offers the re-index instead of its empty state` | the offer is checked **before** `overview ?`, or the empty state would win while no overview is loaded |
+  | `the graph tab offers it too, in place of its own empty state` | the same, before `graph && graph.nodes.length > 0` |
+  | `both panels read one flag...` | exactly two `<ReindexPrompt />` and exactly one `useState` behind them |
+  | `loading a different repository clears the offer` | the reset is before the request, not after |
+  | `neither panel logs the expired session as an unexplained failure` | both `console.error` calls are the `else`, and there are exactly two of them |
+- Command: `python -m pytest -q` -> 1502 passed, 1 skipped, unchanged; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (208 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (**123 passed**, was 115), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. No server was started; the module is tested directly and the component against its source, as the other tests in `codementor-ui/lib` do
+- Date: 2026-10-17
+- Commit: 5cdd48f
+- Notes: **the component is asserted against its source rather than rendered.** There is no React test renderer in this project and `npm test` is Node's built-in runner over `lib/*.test.ts`; adding one to check two ternaries would be a larger change than the one it tests. What that buys and what it does not is worth being plain about: the assertions pin the branch *order* and the branch *count*, which is where both of these bugs would come back, and they would not catch a prompt rendered off-screen
+  **The retrieved-context list and the history tab were left alone.** Neither calls the server - one is pushed from the chat and the other is in-memory - so neither can see this failure
+  **`console.error` is still there for everything else.** This change moves one branch out from behind it; a graph that fails for any other reason is logged exactly as before
+### Change: the repository-ID routes are discovered, not listed, so a new one cannot invent its own wording
+- Value: the two entries above fixed nine endpoints by hand, which is how the second wording got there in the first place. `tests/test_session_expired.py` names its endpoints - right for asserting what each one does, wrong for noticing a tenth. This finds them instead:
+
+  ```python
+  for route in app.routes:
+      model = _body_model(route)  # route.body_field.type_
+      if model is None or "repo_id" not in model.model_fields:
+          continue
+  ```
+
+  Ten routes come back. Nine must answer `SESSION_EXPIRED` for an unknown ID; the tenth is written into `EXEMPT` with its reason. **`EXEMPT` is not a list of routes nobody got round to - it is a list of decisions**, and `test_the_routes_found_are_the_routes_classified` asserts the discovered set is exactly the two of them together, so a route added later lands in one or fails the build.
+
+  | route | why it is exempt |
+  |---|---|
+  | `POST /search` | never looks the repository up: it embeds the query and asks the index, which is what the endpoint is for. An unknown ID gets 200 with no results, and gating an index-level debug tool on the state store would make it answer about something other than the index |
+
+  **The bodies are generated from the models too.** `body_for` fills every required field with a placeholder of the right type and sets `repo_id`, so adding a required field to a request does not need this file edited - and `test_no_route_answers_422` exists because the failure mode of a hand-written body is an assertion that passes against schema validation instead of against the guard.
+
+  **Three tests guard the discovery itself**, because a test that enumerates nothing passes loudly:
+
+  | test | what it pins |
+  |---|---|
+  | `test_the_known_repository_routes_are_all_here` | a floor: the ten known routes are in the set and exactly nine answer the sentence. If `_body_model` ever stops working it returns `None` for everything, and the parametrised tests would silently run zero times |
+  | `test_every_exemption_is_a_route_that_exists` | `EXEMPT` is a subset of what was discovered, so an exemption for a renamed or deleted route is not left behind as a hole; and each reason is more than 40 characters |
+  | `test_a_route_with_no_body_is_not_in_the_list` | `/repos`, `/healthz` and `/analyze-repo` are out - the last one takes a repository **URL**, not an ID, and is the failure that must never be offered a re-index |
+
+  **Checked by reverting.** Putting `raise HTTPException(status_code=404, detail="Repository not found")` back into `/repo-overview` fails `test_an_unknown_repository_gets_the_same_sentence[POST-/repo-overview]` and `test_the_sentence_is_said_exactly_once_per_wording`, and nothing else. The controller was restored before committing.
+- Command: `python -m pytest -q` -> **1527 passed**, 1 skipped (was 1502; 25 new); `python -m pytest tests/test_repo_id_routes.py -q` -> 25 passed; `python -m ruff check .` and `python -m ruff format --check .` over the whole repository (209 files), clean; `python scripts/eval_retrieval.py --split test` -> overall hit@5 **0.850**, MRR@10 **0.778**, unchanged; in `codementor-ui`: `npm test` (123 passed), `npx tsc --noEmit` (clean), `npm run lint` (0 errors, 28 warnings, the same ones as before). Run with `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` and every `CLOUDFLARE_*` variable removed from the environment
+- Dataset/repo: none. The state store is empty - which is exactly what a restart leaves - and every other dependency is a stand-in that raises if it is called
+- Date: 2026-10-17
+- Commit: ccf993f
+- Notes: **the orchestrator, the LLM provider and the explain service are stand-ins that raise on any attribute.** A route reaching one of them is a guard that did not fire before the model was asked, which is the other half of what `require_known_repo` promises and is asserted here as well as in `tests/test_unknown_repo.py`
+  **`test_session_expired.py` was not replaced.** It says what the message is, that a live repository is still served, and that `Node not found` and `File not found` survive; this one says that nothing else has crept in. Neither subsumes the other, and the overlap is nine `assert response.status_code == 404` lines that cost nothing
+  **It reads `route.body_field.type_`, which is FastAPI internals.** If a future version moves it, `_body_model` returns `None` for every route and the floor test is what fails - deliberately, and with a message that points at the discovery rather than at nine endpoints that look broken

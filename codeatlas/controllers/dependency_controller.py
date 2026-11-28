@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from codeatlas.app.di import get_repo_state_store
 from codeatlas.app.security import require_admin_key
+from codeatlas.controllers.repo_guard import known_repo_state
 from codeatlas.schemas.dependencies import (
     DependenciesRequest,
     DependenciesResponse,
@@ -28,9 +29,7 @@ def get_dependencies(
     request: DependenciesRequest,
     state_store: RepoStateStore = Depends(get_repo_state_store),
 ) -> DependenciesResponse:
-    state = state_store.get(request.repo_id)
-    if state is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+    state = known_repo_state(state_store, request.repo_id)
 
     graph = state.import_graph
     if request.node_id not in graph:
@@ -53,9 +52,7 @@ def get_full_graph(
     request: GraphRequest,
     state_store: RepoStateStore = Depends(get_repo_state_store),
 ) -> GraphResponse:
-    state = state_store.get(request.repo_id)
-    if state is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+    state = known_repo_state(state_store, request.repo_id)
     graph = state.import_graph
     nodes = sorted({_clean_path(n) for n in graph.nodes})
     edges = [GraphEdge(source=_clean_path(s), target=_clean_path(t)) for s, t in graph.edges]

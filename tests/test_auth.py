@@ -37,6 +37,18 @@ USER_FACING = {
     ("GET", "/eval/benchmarks"),
 }
 
+# Open, like the user-facing routes, but not called by the website: the platform's own
+# liveness probe. Both methods are declared on the route (FastAPI adds neither), so both are
+# classified here rather than filtered out as something the framework answered.
+PROBES = {
+    ("GET", "/healthz"),
+    ("HEAD", "/healthz"),
+}
+
+# Every route that answers without the key. Split from USER_FACING because that set is also
+# the contract with codementor-ui/lib/api.ts, which must not call anything outside it.
+OPEN = USER_FACING | PROBES
+
 ADMIN = {
     ("POST", "/dependencies"),
     ("POST", "/explain"),
@@ -71,13 +83,13 @@ def _call(client: TestClient, method: str, path: str, headers: dict | None = Non
     # without running the handler (no clone, no LLM call).
     if method == "POST":
         return client.post(path, json={}, headers=headers)
-    return client.get(path, headers=headers)
+    return client.request(method, path, headers=headers)
 
 
 def test_every_route_is_classified() -> None:
     app = create_app(CONFIG)
-    routes = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ()) if m != "HEAD"}
-    assert routes == USER_FACING | ADMIN
+    routes = {(m, r.path) for r in app.routes for m in getattr(r, "methods", ())}
+    assert routes == OPEN | ADMIN
 
 
 def test_website_only_calls_user_facing_endpoints() -> None:
@@ -91,8 +103,8 @@ def test_website_sends_no_api_key() -> None:
     assert "api_key" not in source
 
 
-@pytest.mark.parametrize("method,path", sorted(USER_FACING))
-def test_user_facing_needs_no_key(client: TestClient, method: str, path: str) -> None:
+@pytest.mark.parametrize("method,path", sorted(OPEN))
+def test_open_routes_need_no_key(client: TestClient, method: str, path: str) -> None:
     response = _call(client, method, path)
     assert response.status_code not in (401, 403, 503), response.text
 
