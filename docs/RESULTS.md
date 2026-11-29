@@ -3320,3 +3320,19 @@ Every number or claim here comes from a command that can be re-run.
   **The facts heading reads "Structural facts (exact, computed from the code)"**, and the mentor's system prompt says to prefer facts over the snippets. The brief goes in that slot as specified, inside its own frame that calls it background data, but a README excerpt is neither exact nor computed; a model may weight it more than it deserves. Changing the heading would change the deep path's analyst-facts prompts, which are pinned.
   **Deep mode's retrieval summary call is unchanged**: in production, `retrieve` summarises its five snippets through the model before the graph trims to two, so that intermediate call still holds five; only the mentor's prompt and the citations hold two. The fakes in the harness have no summariser, so the golden file does not cover that call.
   **The brief is built inside the chat request** on its first use per repository per process; the time it takes is measured in the next entries
+
+### Decision: how the overview brief will be scored, written before any scoring with it
+- Value: **no number with the brief exists when this entry is committed.** The rule fixed at 6174e65 (dev core coverage strictly higher, dev noise share not higher, held-out core coverage not lower, the code-question numbers unchanged) is applied unchanged, read against the incumbent under the corrected labels (dev 0.244 core and 0.525 noise, held-out 0.335 core; flask dev 0.050). These are added to it, in this order:
+
+  **(a) The coverage measure the rule uses for the brief** is the core files present in the final snippets **plus** the files the brief names in its "Most imported files" list, divided by the core files, a file counted once. Coverage counting only the final snippets is reported beside it, for every row. Noise share is computed on the final snippets only (at most 2 slots with the brief); manifest coverage counts a manifest as present if it is in the final snippets or the brief draws on it (the brief reads `pyproject.toml` and the README). Characters are of the final context sent to the model.
+
+  **(b) Flask must improve on its own.** itsdangerous has 7 of its 8 code files in the brief's top list by import count alone (the in-degree table at 893c9da), so its coverage under (a) is inflated by construction. Adoption therefore also requires **flask's dev mean core coverage under (a) to be strictly higher than flask's incumbent 0.050**, whatever itsdangerous does. Both repositories are reported separately in every table.
+
+  **(c) When this was decided.** This addition was made after the in-degree table at 893c9da was seen, but before any scoring with the brief.
+
+  **Also required, from the wiring step:** the detector has zero false positives on every code-specific question set (as measured at 57161f6), and non-overview prompts are byte-identical (as tested at b1cc838). Dev is scored once and held-out once; nothing is tuned and re-scored. **Whatever the outcome, no default changes**: the setting stays off, and a pass makes the setting proposable and nothing more.
+- Command: no run. This entry fixes how the next entry's data will be read
+- Dataset/repo: `eval/questions/overview/itsdangerous.json` and `flask.json` at https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8
+- Date: 2026-11-28
+- Commit: decided at e236adb and committed on top of it; no code changed by this entry
+- Notes: measure (a) credits the brief for naming a file, not for the model using it; whether a model answers better with it needs model calls, which are not made in this evaluation
