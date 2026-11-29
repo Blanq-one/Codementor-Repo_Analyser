@@ -508,9 +508,9 @@
   "system": {
     "title": "System facts",
     "endpoints": {
-      "routers": 11,
-      "routes": 19,
-      "open": 10,
+      "routers": 12,
+      "routes": 21,
+      "open": 12,
       "need_a_key": 9,
       "rate_limited": 5,
       "source": "scripts/count_endpoints.py, over this repository's own app",

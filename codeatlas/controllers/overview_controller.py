@@ -1,8 +1,9 @@
 from collections import Counter
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from codeatlas.app.di import get_repo_state_store
+from codeatlas.controllers.repo_guard import known_repo_state
 from codeatlas.schemas.overview import RepoOverviewRequest, RepoOverviewResponse
 from codeatlas.services.state.repo_state_store import RepoStateStore
 
@@ -14,9 +15,7 @@ def repo_overview(
     request: RepoOverviewRequest,
     state_store: RepoStateStore = Depends(get_repo_state_store),
 ) -> RepoOverviewResponse:
-    state = state_store.get(request.repo_id)
-    if state is None:
-        raise HTTPException(status_code=404, detail="Repository not found")
+    state = known_repo_state(state_store, request.repo_id)
 
     language_counts = Counter(file.language for file in state.parsed_repo.files)
     return RepoOverviewResponse(
