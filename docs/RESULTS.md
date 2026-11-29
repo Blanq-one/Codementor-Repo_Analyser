@@ -3336,3 +3336,57 @@ Every number or claim here comes from a command that can be re-run.
 - Date: 2026-11-28
 - Commit: decided at e236adb and committed on top of it; no code changed by this entry
 - Notes: measure (a) credits the brief for naming a file, not for the model using it; whether a model answers better with it needs model calls, which are not made in this evaluation
+
+### Evaluation: the overview brief, scored on dev once and held-out once under the rule fixed at bec09c0
+- Value: **it passes every condition of the rule, and nothing is adopted: `CODEATLAS_OVERVIEW_BRIEF` stays off.** All of the gain is files the brief *names* in its most-imported list. Counting only the code the model is actually shown, coverage **falls** on both splits, because an overview question keeps 2 snippets instead of 5.
+
+  **Core coverage, two ways, per repository** ("rule" = final snippets plus the brief's top-files list, the measure fixed at bec09c0; "snippets" = final snippets only):
+
+  | split | repo | off | on, rule | on, snippets |
+  |---|---|---|---|---|
+  | dev | itsdangerous | 0.438 | 0.896 | 0.125 |
+  | dev | flask | 0.050 | 0.662 | 0.050 |
+  | **dev** | **overall** | **0.244** | **0.779** | **0.088** |
+  | held-out | itsdangerous | 0.500 | 0.958 | 0.271 |
+  | held-out | flask | 0.169 | 0.562 | 0.000 |
+  | **held-out** | **overall** | **0.335** | **0.760** | **0.135** |
+
+  **Noise share (final snippets), manifest coverage (dependency questions), characters of the final prompt:**
+
+  | split | repo | noise off | noise on | manifest off | manifest on | chars off | chars on |
+  |---|---|---|---|---|---|---|---|
+  | dev | itsdangerous | 0.450 | 0.375 | 0.00 | 1.00 | 5,283 | 6,094 |
+  | dev | flask | 0.600 | 0.500 | 0.00 | 1.00 | 4,712 | 5,993 |
+  | **dev** | **overall** | **0.525** | **0.438** | 0.00 | 1.00 | 4,998 | 6,043 |
+  | held-out | itsdangerous | 0.600 | 0.375 | 0.00 | 1.00 | 4,608 | 5,164 |
+  | held-out | flask | 0.550 | 0.625 | 0.00 | 1.00 | 5,250 | 6,376 |
+  | **held-out** | **overall** | **0.575** | **0.500** | 0.00 | 1.00 | 4,929 | 5,770 |
+
+  **The rule, condition by condition:**
+
+  | condition | value | result |
+  |---|---|---|
+  | dev core (rule measure) strictly above 0.244 | 0.779 | pass |
+  | dev noise not above 0.525 | 0.438 | pass |
+  | held-out core (rule measure) not below 0.335 | 0.760 | pass |
+  | flask dev core (rule measure) strictly above 0.050 | 0.662 | pass |
+  | detector false positives on code-specific sets | 0 of 171 (57161f6) | pass |
+  | non-overview prompts byte-identical | 618 of 618 off; 173 of 206 per path on, the rest overview (b1cc838) | pass |
+  | `eval_retrieval.py --split test` | hit@5 0.850, MRR@10 0.778 | pass |
+
+  **What the numbers say, plainly.**
+  * **The rule measure rises because of a list of file names.** On flask dev the snippets-only figure is 0.050 with the brief and without: the whole rise to 0.662 is files in the brief's "Most imported files" list. On held-out flask, snippets-only falls from 0.169 to 0.000: the two snippets kept were `tests/test_instance_config.py` twice for both "what does this project do?" and "how is the project organised?".
+  * **itsdangerous is inflated by construction**, as recorded at 893c9da: 7 of its 8 code files are in the top list, so the rule measure is near 1 whatever retrieval does. Flask is the repository that discriminates, and it passes condition (b) on names alone.
+  * **Manifest coverage 1.00 is by construction too**: the brief reads `pyproject.toml` and the README, and the measure counts that as drawing on them.
+  * **Noise falls overall but rises on held-out flask** (0.550 to 0.625). With only two slots, one test file is 0.5 of a question's noise.
+  * **The prompt grows by about a fifth** (dev 4,998 to 6,043 characters, held-out 4,929 to 5,770): roughly 3,000 to 3,500 characters of brief in place of three snippets. Close to today's budget but not equal; about 260 tokens more per overview question at four characters per token.
+
+  **Time of the first brief build, inside the chat request** (`POST /ask/stream`, default path, setting on, fake model, fresh process, three runs each). The `overview_brief` stage from the `done` event's timings: **itsdangerous 14.6 to 15.5 ms, flask 65.5 to 68.6 ms** on the first request, 0.2 to 0.8 ms when served from the cache on the second. The first request's total was 56 to 61 ms (itsdangerous) and 388 to 414 ms (flask); the rest of that is other first-question work, which was not broken down here. No index-time building was added.
+- Command: `.venv/bin/python -W ignore scripts/eval_overview.py --split dev --brief` (once), `.venv/bin/python -W ignore scripts/eval_overview.py --split test --brief` (once); the off columns from `.venv/bin/python -W ignore scripts/eval_overview.py --split dev` and `--split test`; timing from `.venv/bin/python -W ignore scripts/time_overview_request.py --repo itsdangerous` and `--repo flask`, three runs each. No server, no model, no network
+- Dataset/repo: `eval/questions/overview/*.json` at https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8; hash embeddings, `structured` records, BM25, top 5
+- Date: 2026-11-28
+- Commit: 367d07a (the state measured; the scorer's `--brief` flag is 505d806)
+- Notes: **answer quality with the brief is untested.** Every number here is about which files reach the prompt; whether a model answers an overview question better, worse or the same with this context needs model calls, which were not made. A passing rule makes the setting proposable; it is not evidence that answers improve, and the snippets-only column is a reason to expect that answers drawing on actual code could get worse.
+  **The incumbent was run again on this machine** (Linux, WSL2) for the off columns: dev once, held-out twice (once for the means, once for the per-question rows, with identical output). Core coverage and noise match the recorded figures exactly. Characters do not: they are about 50 per question lower than the figures recorded on Windows (flask dev 4,712 here, 4,762 there), consistent with CRLF line endings in the Windows checkouts. Off and on characters above both come from this machine. The incumbent is fixed, so re-running it selects nothing; held-out was scored with the brief exactly once.
+  **Eight questions per split**, and every overview question is accepted by the detector, so all 16 get the brief. One question moving one file is 0.125 of a mean.
+  **Timing is three runs on one machine**, on checkouts of 15 and 83 files; the 5,000-file synthetic tree (bdb7cc1) took 1.1 to 2.3 s, and a large repository's first overview question would pay that inside the request
