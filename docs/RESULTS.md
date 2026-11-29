@@ -3241,3 +3241,13 @@ Every number or claim here comes from a command that can be re-run.
 - Date: 2026-11-28
 - Commit: 642390c
 - Notes: "off"/"on" and not the `_flag` vocabulary on purpose, so the value reads the same in the environment, the startup line and the docs; that makes it the one boolean-like setting in `config.py` that refuses `true`
+
+### Change: `overview_brief` in the startup settings line
+- Value: the "Effective settings:" line logged at startup now carries `overview_brief=off` or `overview_brief=on` between `chat_mode` and `llm_model`. **The test was updated deliberately**: the exact-line test now expects `chat_mode=legacy, overview_brief=off, llm_model=...` (and is renamed from "all six" to "all seven" settings), `overview_brief` is added to `FIELDS_READ`, the pinned list of `AppConfig` fields the line may read (it holds only "off" or "on", validated at load, so it cannot carry a credential), and a new test checks the "on" rendering. The two-way recorder tests still pass, so the line reads exactly the pinned fields and no others.
+
+  **Checks:** ruff check and format clean, full tests 1714 passed and 2 skipped. `scripts/eval_retrieval.py --split test` still prints hit@5 0.850 and MRR@10 0.778.
+- Command: `.venv/bin/python -m pytest tests/test_startup_settings_line.py`, then the full suite and `.venv/bin/python scripts/eval_retrieval.py --split test`. No server, no model, no network
+- Dataset/repo: this repository
+- Date: 2026-11-28
+- Commit: e006d6e
+- Notes: anything that parses this line by position (none in this repository; a log query elsewhere might) sees one more field after `chat_mode`
