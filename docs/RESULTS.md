@@ -3229,3 +3229,15 @@ Every number or claim here comes from a command that can be re-run.
   **Deliberate misses**, kept and tested: "What is this?", "What is it?", "What does the code do?", "How is the app set up?" (in a web framework "the app" is an object), "What does flask do?" and "How is flask organised?" (the repository's own name is not known to the detector), "What is the entry point?", "What is the main file?", "How do the modules relate to each other?", "What dependencies does this have?", "Can you give me a tour of the code?".
   **The structural set has no question text**; it stores a kind and a subject, rendered here as "Where is {subject} defined?", "Who calls {subject}?" and "Which files import {subject}?". 33 of 49 are screened by the code-mark rule alone (dotted or underscored subjects), so that row mostly measures the screen, not the templates.
   **"it" is accepted as the repository** ("what does it depend on?" is one of the overview set's questions). In a conversation, `followup.needs_rewrite` sends any question containing "it" to the rewrite first, so the detector must be run on the rewritten question when wired, or "what does it do?" about `Signer` would match
+
+### Change: the `CODEATLAS_OVERVIEW_BRIEF` setting, off by default and read by nothing
+- Value: `AppConfig.overview_brief`, loaded from `CODEATLAS_OVERVIEW_BRIEF`. **Exactly "off" or "on"** (case and surrounding spaces ignored); unset or blank is "off"; any other value, including `true`, `1` and `yes`, raises `ValueError` from `load_config()` so the app does not start. Documented in `.env.example` as `CODEATLAS_OVERVIEW_BRIEF=off`, which `tests/test_env_example.py` requires. **No chat path reads it**, so every answer is unchanged.
+
+  **One existing test was changed, and why.** `test_nothing_in_the_chat_paths_uses_the_brief_yet` searched every file under `codeatlas/` for the substring `overview_brief`; the config field and its loader now contain that name without importing the module. It now looks for an import of `codeatlas.services.qa.overview_brief` in any spelling, and checks its own pattern against three import forms and against the config line, so it still fails the moment anything imports the brief.
+
+  **Checks:** ruff check and format clean, full tests 1713 passed and 2 skipped (the optional fastembed provider). `scripts/eval_retrieval.py --split test` still prints hit@5 0.850 and MRR@10 0.778.
+- Command: `.venv/bin/python -m pytest tests/test_overview_brief_setting.py tests/test_env_example.py tests/test_overview_brief.py`, then the full suite and `.venv/bin/python scripts/eval_retrieval.py --split test`. No server, no model, no network
+- Dataset/repo: this repository
+- Date: 2026-11-28
+- Commit: 642390c
+- Notes: "off"/"on" and not the `_flag` vocabulary on purpose, so the value reads the same in the environment, the startup line and the docs; that makes it the one boolean-like setting in `config.py` that refuses `true`
