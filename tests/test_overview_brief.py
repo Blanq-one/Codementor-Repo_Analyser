@@ -257,7 +257,10 @@ def test_nothing_is_read_or_listed_without_the_containment_check(tmp_path, monke
 
 
 def test_the_containment_check_is_the_one_the_files_endpoint_uses(tmp_path):
-    from codeatlas.controllers.files_controller import _safe_join
+    from codeatlas.controllers import files_controller
+    from codeatlas.security.paths import _safe_join
+
+    assert ob._safe_join is _safe_join is files_controller._safe_join
 
     root = make_repo(tmp_path / "a")
     outside = tmp_path / "outside.txt"

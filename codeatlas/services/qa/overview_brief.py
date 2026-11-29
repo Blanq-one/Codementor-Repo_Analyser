@@ -18,9 +18,9 @@ Nothing calls this yet. It is not wired into any chat path and has no setting.
 * dependency **names only**, from `pyproject.toml` and `requirements*.txt`; no versions, no URLs;
 * the first `README_CHARS` characters of the README.
 
-**Reading.** Every file this module opens or measures is first resolved through `_safe_join`, the
-containment check `/files/content` uses, so a path that escapes the repository, or a symlink that points
-outside it, is skipped. A file over `MAX_READ_BYTES`, or one with a NUL byte in it, is not read. The import
+**Reading.** Every file this module opens or measures is first resolved through `_safe_join` (in
+`codeatlas/security/paths.py`), the containment check `/files/content` uses, so a path that escapes the
+repository, or a symlink that points outside it, is skipped. A file over `MAX_READ_BYTES`, or one with a NUL byte in it, is not read. The import
 graph is built over a list of paths that have already passed that check.
 
 **The README, and the file names, are untrusted.** Whoever wrote the repository wrote them. The block opens
@@ -51,6 +51,7 @@ import re
 import tomllib
 from pathlib import Path
 
+from codeatlas.security.paths import _safe_join
 from codeatlas.services.qa.answer_service import _is_test_path
 
 logger = logging.getLogger(__name__)
@@ -127,17 +128,7 @@ _PLAIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 
 
 def _contained(root: Path, relative: str) -> Path | None:
-    """`relative` under `root`, or None if it escapes. This is `files_controller._safe_join`.
-
-    Imported when called rather than at the top because the controller imports the dependency
-    container, which imports the agents, which will import this module. A function-level import
-    keeps that from becoming a cycle; if the helper cannot be imported nothing is read at all.
-    """
-    try:
-        from codeatlas.controllers.files_controller import _safe_join
-    except Exception as exc:  # noqa: BLE001 - nothing may be read without the check
-        logger.warning("Overview brief: the containment helper is unavailable (%s)", type(exc).__name__)
-        return None
+    """`relative` under `root`, or None if it escapes. This is the same check `/files/content` uses."""
     return _safe_join(root, relative)
 
 
