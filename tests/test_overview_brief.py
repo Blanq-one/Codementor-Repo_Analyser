@@ -457,8 +457,13 @@ def test_the_module_calls_no_model_and_opens_no_connection():
 
 
 def test_nothing_in_the_chat_paths_uses_the_brief_yet():
+    # An import of the module, in any spelling. The setting CODEATLAS_OVERVIEW_BRIEF and its config
+    # field are named after the brief and are not a use of it, so a bare substring is not enough.
+    importing = re.compile(r"qa\.overview_brief\b|from codeatlas\.services\.qa import[^\n]*\boverview_brief\b")
+    assert importing.search("from codeatlas.services.qa.overview_brief import build_overview_brief")
+    assert importing.search("from codeatlas.services.qa import grounded_chat, overview_brief")
+    assert importing.search("import codeatlas.services.qa.overview_brief as ob")
+    assert not importing.search('overview_brief=_overview_brief("CODEATLAS_OVERVIEW_BRIEF")')
     root = Path(__file__).resolve().parent.parent / "codeatlas"
-    users = [
-        p for p in root.rglob("*.py") if p.name != "overview_brief.py" and "overview_brief" in p.read_text("utf-8")
-    ]
+    users = [p for p in root.rglob("*.py") if p.name != "overview_brief.py" and importing.search(p.read_text("utf-8"))]
     assert users == []

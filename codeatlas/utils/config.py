@@ -58,6 +58,14 @@ REASONING_EFFORT_MODELS = ("openai/gpt-oss-20b", "openai/gpt-oss-120b")
 # the vectors would silently be the wrong ones. See codeatlas/app/di.py:build_embedder.
 EMBEDDING_PROVIDERS = ("hash", "sentence", "fastembed", "cloudflare")
 
+# Whether an overview question ("what does this project do?") gets the deterministic repository
+# brief from codeatlas/services/qa/overview_brief.py in its prompt. Exactly two words, "off" and
+# "on"; "off" is the default and leaves every chat path as it was. Unlike `_flag`, "true", "1" or
+# "yes" are refused, so the variable reads the same in the environment, the log and the docs.
+OVERVIEW_BRIEF_OFF = "off"
+OVERVIEW_BRIEF_ON = "on"
+OVERVIEW_BRIEF_MODES = (OVERVIEW_BRIEF_OFF, OVERVIEW_BRIEF_ON)
+
 
 CLOUDFLARE_ACCOUNT_ID_ENV = "CLOUDFLARE_ACCOUNT_ID"
 CLOUDFLARE_API_TOKEN_ENV = "CLOUDFLARE_API_TOKEN"
@@ -192,6 +200,8 @@ class AppConfig:
     # measurement describes and stays the default. "grounded" is one search and one streamed
     # model call over the snippets it found. Deep mode is unaffected either way.
     chat_mode: str = LEGACY
+    # "off" or "on"; see OVERVIEW_BRIEF_MODES. Nothing reads it yet.
+    overview_brief: str = OVERVIEW_BRIEF_OFF
     # Settings below apply only when embedding_provider == "fastembed". That provider runs a real
     # transformer on CPU, which is far slower per document than the hash embedder, so it indexes one
     # document at a time, embeds only the first 3,000 characters of each, and gets its own time
@@ -304,6 +314,29 @@ def validate_reasoning_effort(value: str) -> str:
     return normalized
 
 
+def unknown_overview_brief_message(value: str) -> str:
+    return (
+        f"Unknown overview brief setting {value!r}. Set CODEATLAS_OVERVIEW_BRIEF to one of: "
+        f"{', '.join(OVERVIEW_BRIEF_MODES)}, or leave it unset for {OVERVIEW_BRIEF_OFF}."
+    )
+
+
+def validate_overview_brief(value: str) -> str:
+    """The setting, normalized to "off" or "on"; anything else raises ValueError so the app does not start."""
+    normalized = value.strip().lower()
+    if normalized not in OVERVIEW_BRIEF_MODES:
+        raise ValueError(unknown_overview_brief_message(value))
+    return normalized
+
+
+def _overview_brief(name: str) -> str:
+    """The overview brief setting; unset or blank is the default, "off"."""
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return OVERVIEW_BRIEF_OFF
+    return validate_overview_brief(raw)
+
+
 def validate_embedding_provider(provider: str) -> str:
     """The provider name, normalized; a name that is not a known provider raises ValueError."""
     normalized = provider.strip().lower()
@@ -381,6 +414,7 @@ def load_config() -> AppConfig:
         hash_bm25_enabled=_optional_flag("CODEATLAS_HASH_BM25"),
         cloudflare_bm25_enabled=_pinned_off("CODEATLAS_CLOUDFLARE_BM25"),
         chat_mode=validate_chat_mode(os.getenv("CODEATLAS_CHAT_MODE", LEGACY)),
+        overview_brief=_overview_brief("CODEATLAS_OVERVIEW_BRIEF"),
         fastembed_model=os.getenv("CODEATLAS_FASTEMBED_MODEL", DEFAULT_FASTEMBED_MODEL),
         fastembed_batch_size=int(os.getenv("CODEATLAS_FASTEMBED_BATCH_SIZE", str(DEFAULT_FASTEMBED_BATCH_SIZE))),
         fastembed_max_chars=int(os.getenv("CODEATLAS_FASTEMBED_MAX_CHARS", "3000")),
