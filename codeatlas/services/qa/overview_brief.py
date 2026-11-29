@@ -6,7 +6,8 @@ repository on disk looks like, which files the rest of the code imports most, wh
 how its README opens. **No model is called and nothing is indexed**; it reads the checkout at question
 time and is a pure function of the files it finds.
 
-Nothing calls this yet. It is not wired into any chat path and has no setting.
+It reaches the chat paths only through `codeatlas/services/qa/overview_context.py`, which applies the setting
+CODEATLAS_OVERVIEW_BRIEF (off by default) and the overview detector.
 
 **What goes in, in the order it is written** (the whole block is at most `OVERVIEW_BRIEF_MAX_CHARS`):
 

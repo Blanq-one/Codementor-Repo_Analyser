@@ -1,7 +1,7 @@
 """The overview brief: deterministic, capped, contained, free of secrets, and safe to put in front of a model.
 
 Every repository here is written into a temporary folder. Nothing is fetched, nothing calls a model, and the
-brief is not wired into any chat path, so none of these tests can change what a visitor is answered with.
+brief reaches the chat paths only through overview_context.py, behind CODEATLAS_OVERVIEW_BRIEF (off by default).
 """
 
 import os
@@ -464,7 +464,8 @@ def test_the_module_calls_no_model_and_opens_no_connection():
         assert forbidden not in source, forbidden
 
 
-def test_nothing_in_the_chat_paths_uses_the_brief_yet():
+def test_only_the_overview_context_module_imports_the_brief():
+    """The chat paths reach the brief through overview_context.py, which applies the setting and the detector."""
     # An import of the module, in any spelling. The setting CODEATLAS_OVERVIEW_BRIEF and its config
     # field are named after the brief and are not a use of it, so a bare substring is not enough.
     importing = re.compile(r"qa\.overview_brief\b|from codeatlas\.services\.qa import[^\n]*\boverview_brief\b")
@@ -474,4 +475,4 @@ def test_nothing_in_the_chat_paths_uses_the_brief_yet():
     assert not importing.search('overview_brief=_overview_brief("CODEATLAS_OVERVIEW_BRIEF")')
     root = Path(__file__).resolve().parent.parent / "codeatlas"
     users = [p for p in root.rglob("*.py") if p.name != "overview_brief.py" and importing.search(p.read_text("utf-8"))]
-    assert users == []
+    assert [p.relative_to(root).as_posix() for p in users] == ["services/qa/overview_context.py"]

@@ -10,7 +10,8 @@ from codeatlas.services.agents.plan import Plan, default_plan, parse_plan
 from codeatlas.services.agents.retrieval_agent import format_retrieval
 from codeatlas.services.agents.types import AnswerResult, GenerateResult
 from codeatlas.services.llm.quota import classify_quota, quota_answer
-from codeatlas.services.qa.answer_service import GroundedAnswer
+from codeatlas.services.qa.answer_service import GroundedAnswer, citation_text
+from codeatlas.services.qa.overview_context import OVERVIEW_SNIPPETS, REASONING_STEP, keep_top
 from codeatlas.services.retrieval.snippets import Snippet, render_snippets
 
 # Start of the answer when the mentor fails; such answers are not kept as conversation history.
@@ -45,6 +46,9 @@ class OrchestratorState(TypedDict):
     # Retrieval's note for the visitor, when the fallback index answered. Carried through the
     # graph rather than logged, because it is the one part of a fallback they should see.
     retrieval_note: str
+    # The framed repository overview for an overview question, or "". When set, retrieval keeps
+    # only the top snippets and the mentor gets this as facts; when empty nothing differs.
+    overview_brief: str
 
 
 class AgentOrchestrator:
@@ -66,7 +70,12 @@ class AgentOrchestrator:
         self._graph = self._build_graph()
 
     def _initial_state(
-        self, question: str, repo_id: str, session_id: str | None, search_question: str | None = None
+        self,
+        question: str,
+        repo_id: str,
+        session_id: str | None,
+        search_question: str | None = None,
+        overview_brief: str = "",
     ) -> "OrchestratorState":
         return {
             "question": question,
@@ -83,6 +92,7 @@ class AgentOrchestrator:
             "snippets": [],
             "agents_ran": [],
             "retrieval_note": "",
+            "overview_brief": overview_brief,
         }
 
     def handle_question(
@@ -101,13 +111,14 @@ class AgentOrchestrator:
         repo_id: str,
         session_id: str | None = None,
         search_question: str | None = None,
+        overview_brief: str = "",
     ) -> Iterator[dict]:
         """Run the graph, yielding one event as each agent finishes, then the answer.
 
         Events are {"type": "agent", ...} as the real graph executes, and finally
         {"type": "result", "result": AnswerResult}. Nothing here is logged.
         """
-        state: dict = dict(self._initial_state(question, repo_id, session_id, search_question))
+        state: dict = dict(self._initial_state(question, repo_id, session_id, search_question, overview_brief))
         for update in self._graph.stream(state, stream_mode="updates"):
             for node, delta in update.items():
                 if delta:
@@ -129,6 +140,8 @@ class AgentOrchestrator:
         answer, note = _final_answer(final_state)
         if note:
             reasoning.append(note)
+        if final_state.get("overview_brief"):
+            reasoning.append(REASONING_STEP)
 
         return AnswerResult(
             answer=answer,
@@ -163,8 +176,13 @@ class AgentOrchestrator:
         """
         return self._retrieve(question, repo_id, summarise=False)
 
-    def answer_from(self, question: str, retrieved: GroundedAnswer, repo_id: str, history: str = "") -> AnswerResult:
+    def answer_from(
+        self, question: str, retrieved: GroundedAnswer, repo_id: str, history: str = "", facts: str = ""
+    ) -> AnswerResult:
         """The fast path's answer, over snippets `search` has already found.
+
+        `facts` goes into the mentor's facts slot; the caller passes the framed overview brief for an
+        overview question and nothing otherwise.
 
         `agents_used` names retrieval as well as the mentor because this is only ever called
         after `search`, which is the retrieval agent's turn; it no longer costs that agent a
@@ -177,7 +195,7 @@ class AgentOrchestrator:
         # describe the same code.
         try:
             with agent_run("mentor"):
-                answer = self._mentor_answer(question, retrieved.snippets, repo_id, history=history)
+                answer = self._mentor_answer(question, retrieved.snippets, repo_id, facts=facts, history=history)
         except Exception as e:
             self._logger.warning("Mentor failed: %s", type(e).__name__)
             record_failure("mentor", AGENT_ERROR)
@@ -349,15 +367,25 @@ class AgentOrchestrator:
         # different paraphrase of the same question returned different files between runs.
         query = state.get("search_question") or state["question"]
         retrieved = self._retrieve(query, state["repo_id"])
+        overview = bool(state.get("overview_brief"))
+        if overview:
+            retrieved = keep_top(retrieved)
         output = format_retrieval(retrieved.answer, retrieved.snippets)
+        snippets = _merge_snippets(state.get("snippets", []), retrieved.snippets)
+        citations = _merge_citations(state.get("citations", []), retrieved.citations)
+        if overview:
+            # A second retrieval step must not bring the count back up: the mentor reads `snippets`,
+            # and the citations are rebuilt from exactly the ones it will read.
+            snippets = snippets[:OVERVIEW_SNIPPETS]
+            citations = [citation_text(snippet) for snippet in snippets]
 
         return {
             **state,
             "results": state["results"] + [f"Step {idx + 1} (retrieval): {output}"],
             "final_answer": output,
             "current_step_index": idx + 1,
-            "citations": _merge_citations(state.get("citations", []), retrieved.citations),
-            "snippets": _merge_snippets(state.get("snippets", []), retrieved.snippets),
+            "citations": citations,
+            "snippets": snippets,
             # A later retrieval step that succeeded does not erase an earlier fallback: if any
             # search in this answer used the fallback index, the visitor is told so.
             "retrieval_note": state.get("retrieval_note", "") or retrieved.note,
@@ -405,6 +433,9 @@ class AgentOrchestrator:
         step = steps[idx]
         snippets = state.get("snippets", [])
         facts = _facts_from(state.get("results", []))
+        brief = state.get("overview_brief") or ""
+        if brief:
+            facts = f"{brief}\n\n{facts}" if facts else brief
 
         try:
             output = self._mentor_answer(step.instruction or state["question"], snippets, state["repo_id"], facts=facts)

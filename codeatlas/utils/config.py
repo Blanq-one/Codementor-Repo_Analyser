@@ -200,7 +200,7 @@ class AppConfig:
     # measurement describes and stays the default. "grounded" is one search and one streamed
     # model call over the snippets it found. Deep mode is unaffected either way.
     chat_mode: str = LEGACY
-    # "off" or "on"; see OVERVIEW_BRIEF_MODES. Nothing reads it yet.
+    # "off" or "on"; see OVERVIEW_BRIEF_MODES and codeatlas/services/qa/overview_context.py.
     overview_brief: str = OVERVIEW_BRIEF_OFF
     # Settings below apply only when embedding_provider == "fastembed". That provider runs a real
     # transformer on CPU, which is far slower per document than the hash embedder, so it indexes one
