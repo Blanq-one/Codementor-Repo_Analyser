@@ -34,6 +34,18 @@ That screening is best effort, a short list of patterns, and not a guarantee.
 parseable, any error), the block is the tree, the dependency names and the README head, without the
 "most imported" section. If nothing at all can be read, the result is an empty string.
 
+**Caching.** Building the brief for a 5,000-file tree takes over a second, almost all of it the import
+graph, so `build_overview_brief` keeps the last `CACHE_MAX_ENTRIES` briefs in this process, least
+recently used first out. The key is the resolved repository path and `max_chars`; an entry is used only
+if the repository's *stamp* is unchanged: the newest modification time and the count of every file and
+folder the brief's walk would visit (same folders skipped). Adding, removing or editing a file changes
+the stamp and the brief is rebuilt. The stamp is taken before the build, so a change made during a build
+is seen by the next call. If the stamp cannot be taken, nothing is cached and the brief is built. A build
+that fails is not cached either. **Limit:** file times are only as fine as the file system's clock tick
+(a few milliseconds on Linux), so a file edited twice within one tick, once before a build and once
+after, without adding or removing anything, can be served the older brief until something else changes.
+A checked-out repository is not edited while it is being asked about, so this is accepted.
+
 **What "imported by" counts.** Distinct non-test files that import a file, found by resolving the module
 names `ImportGraphBuilder` extracts to files in the same repository. Python: relative imports and absolute
 names that match a path in the repository (with a leading `src/` or `lib/` ignored). JavaScript and
@@ -48,7 +60,9 @@ import logging
 import os
 import posixpath
 import re
+import threading
 import tomllib
+from collections import OrderedDict
 from pathlib import Path
 
 from codeatlas.security.paths import _safe_join
@@ -443,12 +457,79 @@ def readme_head(root: Path, chars: int = README_CHARS) -> str:
 
 
 def build_overview_brief(root: Path | str, max_chars: int = OVERVIEW_BRIEF_MAX_CHARS) -> str:
-    """The brief for the repository at `root`, at most `max_chars` characters. "" if there is nothing to say."""
+    """The brief for the repository at `root`, at most `max_chars` characters. "" if there is nothing to say.
+
+    Served from the per-process cache when the repository's stamp has not changed; never raises.
+    """
+    try:
+        resolved = Path(root).resolve()
+        stamp = _tree_stamp(resolved)
+        key = (str(resolved), max_chars)
+        if stamp is not None:
+            with _CACHE_LOCK:
+                hit = _CACHE.get(key)
+                if hit is not None and hit[0] == stamp:
+                    _CACHE.move_to_end(key)
+                    return hit[1]
+        brief = _build(resolved, max_chars)  # an exception here is not cached: the next call tries again
+        if stamp is not None:
+            with _CACHE_LOCK:
+                _CACHE[key] = (stamp, brief)
+                _CACHE.move_to_end(key)
+                while len(_CACHE) > CACHE_MAX_ENTRIES:
+                    _CACHE.popitem(last=False)
+        return brief
+    except Exception as exc:  # noqa: BLE001 - a brief that fails is a brief that is absent, not an error
+        logger.warning("Overview brief failed (%s)", type(exc).__name__)
+        return ""
+
+
+def _build_uncached(root: Path | str, max_chars: int = OVERVIEW_BRIEF_MAX_CHARS) -> str:
+    """The brief, built from disk every time, with no cache. Never raises."""
     try:
         return _build(Path(root), max_chars)
     except Exception as exc:  # noqa: BLE001 - a brief that fails is a brief that is absent, not an error
         logger.warning("Overview brief failed (%s)", type(exc).__name__)
         return ""
+
+
+# ---- the per-process cache ---------------------------------------------------------------------
+
+CACHE_MAX_ENTRIES = 16
+_CACHE: OrderedDict[tuple[str, int], tuple[tuple[int, int], str]] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+
+
+def clear_cache() -> None:
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
+def _tree_stamp(root: Path) -> tuple[int, int] | None:
+    """(newest mtime in ns, number of entries) over the folders and files the brief's walk visits.
+
+    Folder modification times are included because removing a file changes its folder's time and no
+    file's. A symlink's own time is read, never its target's, so nothing outside the repository is
+    touched. None if the root is not a readable folder.
+    """
+    try:
+        if not root.is_dir():
+            return None
+        newest = root.stat().st_mtime_ns
+    except OSError:
+        return None
+    count = 0
+    for directory, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if not _skip_dir(d)]
+        for name in (*dirnames, *filenames):
+            try:
+                stat = os.stat(os.path.join(directory, name), follow_symlinks=False)
+            except OSError:
+                continue
+            count += 1
+            if stat.st_mtime_ns > newest:
+                newest = stat.st_mtime_ns
+    return newest, count
 
 
 def _render(tree: list[tuple[str, int]], total: int, top: list[tuple[str, int]], deps: str, readme: str) -> str:

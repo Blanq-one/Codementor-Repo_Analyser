@@ -26,6 +26,14 @@ from codeatlas.services.qa.overview_brief import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _empty_cache():
+    """Each test builds from disk; the cache has its own tests in test_overview_brief_cache.py."""
+    ob.clear_cache()
+    yield
+    ob.clear_cache()
+
+
 def write(root: Path, relative: str, text: str = "", binary: bytes | None = None) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
