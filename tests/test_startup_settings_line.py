@@ -1,6 +1,6 @@
 """The startup line that says what this server is configured to do.
 
-The line exists to answer, from the log of a running deployment, the six questions that
+The line exists to answer, from the log of a running deployment, the questions that
 otherwise need the environment read against the defaults. These tests pin what it says, and -
 the point of the last two - that it cannot say anything else.
 """
@@ -15,7 +15,13 @@ from codeatlas.app.startup_log import PREFIX, effective_settings_line, index_kin
 from codeatlas.services.llm.provider import reasoning_effort_kwargs
 from codeatlas.services.qa.grounded_chat import GROUNDED, LEGACY
 from codeatlas.services.retrieval.record_format import STRUCTURED, WHOLE
-from codeatlas.utils.config import REASONING_EFFORT_MODELS, REASONING_EFFORTS, AppConfig
+from codeatlas.utils.config import (
+    OVERVIEW_BRIEF_OFF,
+    OVERVIEW_BRIEF_ON,
+    REASONING_EFFORT_MODELS,
+    REASONING_EFFORTS,
+    AppConfig,
+)
 
 CONFIG = AppConfig(
     embedding_provider="hash",
@@ -38,6 +44,8 @@ FIELDS_READ = {
     "record_format_for",
     "bm25_enabled_for",
     "chat_mode",
+    # "off" or "on", validated at load; added deliberately with the setting it reports.
+    "overview_brief",
     "llm_model",
     "llm_reasoning_effort",
     # Read by reasoning_effort_kwargs, which decides the "sent for this model" answer.
@@ -60,10 +68,10 @@ class Recorder:
 # ---------- what it says ----------
 
 
-def test_the_line_names_all_six_settings() -> None:
+def test_the_line_names_all_seven_settings() -> None:
     assert effective_settings_line(CONFIG) == (
         f"{PREFIX} embedding_provider=hash, record_format=structured, bm25=on, "
-        "chat_mode=legacy, llm_model=openai/gpt-oss-20b, "
+        "chat_mode=legacy, overview_brief=off, llm_model=openai/gpt-oss-20b, "
         "reasoning_effort=unset (sent for this model: no)"
     )
 
@@ -74,6 +82,12 @@ def test_the_defaults_in_the_line_are_the_defaults_in_the_config() -> None:
     assert CONFIG.bm25_enabled is True
     assert CONFIG.chat_mode == LEGACY
     assert CONFIG.llm_reasoning_effort is None
+    assert CONFIG.overview_brief == OVERVIEW_BRIEF_OFF
+
+
+def test_an_overview_brief_that_is_on_says_on() -> None:
+    line = effective_settings_line(replace(CONFIG, overview_brief=OVERVIEW_BRIEF_ON))
+    assert "chat_mode=legacy, overview_brief=on, llm_model=" in line
 
 
 def test_grounded_mode_and_whole_records_are_reported_as_what_they_are() -> None:
