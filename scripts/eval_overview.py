@@ -2,6 +2,7 @@
 
     python scripts/eval_overview.py --split dev
     python scripts/eval_overview.py --split test        # the held-out half: score it once
+    python scripts/eval_overview.py --split dev --brief # with CODEATLAS_OVERVIEW_BRIEF=on, as the server would
 
 Retrieval only. No model, no network, no key, nothing written. The two pinned repositories must already be
 checked out in --cache-dir (default .codeatlas/eval-repos, the cache scripts/eval_retrieval.py fills); this
@@ -32,6 +33,20 @@ numbered by `_numbered`. This script calls `RetrievalAgent.locate` over an `Answ
 * manifest coverage: manifest files present / manifest files, reported separately. It is zero for any
   file the server does not index (pyproject.toml, README.md) by construction; it exists so that a change
   that starts indexing them has somewhere to show up.
+
+**With `--brief`** the context is what the server builds with `CODEATLAS_OVERVIEW_BRIEF=on`: if the overview
+detector accepts the question (it has no history, so the question is its own standalone search question),
+`overview_context.overview_brief_for` builds the framed brief from the checkout, `keep_top` keeps the top 2
+snippets, and the prompt is the one `CodingMentorAgent.answer` builds with the brief as `facts`, captured from
+a recording fake model (nothing reaches a provider). Then:
+
+* core coverage (the rule's measure, decided at bec09c0): core files in the final snippets **plus** the files
+  the brief names under "Most imported files", over the core files. `core_snippets` is the same over the final
+  snippets only, and is reported beside it. Without the brief the two are equal;
+* noise share: over the final snippets only (at most 2 slots);
+* manifest coverage: a manifest counts if it is in the final snippets, or the brief draws on it: `pyproject.toml`
+  or a `requirements*.txt` named in its dependency lines, the README file if the brief has a README excerpt;
+* prompt characters: of the whole final prompt, brief included.
 """
 
 import argparse
@@ -46,10 +61,12 @@ sys.path.insert(0, str(ROOT))
 
 from codeatlas.app.di import build_embedder, index_options, retrieval_settings_for  # noqa: E402
 from codeatlas.models.repository import Repository  # noqa: E402
-from codeatlas.services.agents.coding_mentor_agent import _PROMPT, _numbered  # noqa: E402
+from codeatlas.services.agents.coding_mentor_agent import _PROMPT, CodingMentorAgent, _numbered  # noqa: E402
 from codeatlas.services.agents.retrieval_agent import RetrievalAgent  # noqa: E402
 from codeatlas.services.parsing.tree_sitter_parser import TreeSitterAstParser  # noqa: E402
+from codeatlas.services.qa import overview_brief as ob  # noqa: E402
 from codeatlas.services.qa.answer_service import AnswerService, _is_test_path  # noqa: E402
+from codeatlas.services.qa.overview_context import keep_top, overview_brief_for  # noqa: E402
 from codeatlas.services.retrieval.faiss_retriever import FaissCodeRetriever  # noqa: E402
 from codeatlas.services.retrieval.indexing import CodeIndexService  # noqa: E402
 from codeatlas.utils.config import load_config  # noqa: E402
@@ -185,30 +202,108 @@ def relative(path: str, root: Path) -> str:
         return path.replace("\\", "/")
 
 
-def context_for(agent: RetrievalAgent, question: str, repo_id: str, root: Path) -> dict:
+def context_for(agent: RetrievalAgent, question: str, repo_id: str, root: Path, brief: bool = False) -> dict:
     """What the default path would put in front of the model for this question."""
     retrieved = agent.locate(question, repo_id, top_k=TOP_K)
-    snippets = retrieved.snippets
-    messages = _PROMPT.format_messages(question=question, snippets=_numbered(snippets), facts="", history="")
-    prompt_chars = sum(len(str(m.content)) for m in messages)
-    spans = [(relative(s.path, root), s.start_line, s.end_line) for s in snippets]
-    return {"spans": spans, "prompt_chars": prompt_chars}
+    framed = _brief_for(question, root) if brief else ""
+    if framed:
+        retrieved = keep_top(retrieved)
+        prompt_chars = _mentor_prompt_chars(question, retrieved.snippets, framed)
+    else:
+        snippets = retrieved.snippets
+        messages = _PROMPT.format_messages(question=question, snippets=_numbered(snippets), facts="", history="")
+        prompt_chars = sum(len(str(m.content)) for m in messages)
+    spans = [(relative(s.path, root), s.start_line, s.end_line) for s in retrieved.snippets]
+    return {
+        "spans": spans,
+        "prompt_chars": prompt_chars,
+        "brief_chars": len(framed),
+        "brief_top_files": brief_top_files(framed),
+        "brief_manifests": brief_manifests(framed, root),
+    }
+
+
+def _brief_for(question: str, root: Path) -> str:
+    """The framed brief exactly as the server's overview_context builds it, or "" for a non-overview question."""
+    from types import SimpleNamespace
+
+    config = SimpleNamespace(overview_brief="on")
+    store = SimpleNamespace(get=lambda repo_id: SimpleNamespace(root_path=str(root)))
+    return overview_brief_for(config, store, "eval", question)
+
+
+def _mentor_prompt_chars(question: str, snippets, facts: str) -> int:
+    """Characters of the prompt CodingMentorAgent.answer builds, captured from a recording fake model."""
+    from langchain_core.language_models import BaseChatModel
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, ChatResult
+
+    seen: list = []
+
+    class _Recording(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "eval-recording"
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            seen.append(messages)
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content="x"))])
+
+    CodingMentorAgent(llm=_Recording()).answer(question, snippets, facts=facts)
+    return sum(len(str(m.content)) for m in seen[-1])
+
+
+def _brief_section(brief: str, heading: str) -> list[str]:
+    """The "- ..." lines under one heading of the brief, stopping at the first line that is not one."""
+    lines = brief.splitlines()
+    if heading not in lines:
+        return []
+    out = []
+    for line in lines[lines.index(heading) + 1 :]:
+        if not line.startswith("- "):
+            break
+        out.append(line[2:])
+    return out
+
+
+def brief_top_files(brief: str) -> list[str]:
+    """The paths the brief lists under "Most imported files", in order."""
+    return [line.split(" (imported by ", 1)[0] for line in _brief_section(brief, "Most imported files:")]
+
+
+def brief_manifests(brief: str, root: Path) -> list[str]:
+    """Manifest files the brief draws on: the dependency lines' sources, and the README if it is excerpted."""
+    found = []
+    for line in _brief_section(brief, "Dependencies (names only):"):
+        source = line.split(":", 1)[0].split(" ", 1)[0]
+        if source == "pyproject.toml" or (source.startswith("requirements") and source.endswith(".txt")):
+            found.append(source)
+    if ob.README_OPEN in brief:
+        name = ob._readme_name(root)
+        if name:
+            found.append(name)
+    return sorted(set(found))
 
 
 def score_question(question: OverviewQuestion, context: dict) -> dict:
     files = [path for path, _, _ in context["spans"]]
+    with_brief = files + context.get("brief_top_files", [])
     reasons = noise_slots(context["spans"])
+    manifests = files + context.get("brief_manifests", [])
     return {
         "id": question.id,
         "topic": question.topic,
         "question": question.question,
         "slots": len(context["spans"]),
         "files": [f"{p}:{s}-{e}" for p, s, e in context["spans"]],
-        "core": core_coverage(files, question.core_files),
+        "core": core_coverage(with_brief, question.core_files),
+        "core_snippets": core_coverage(files, question.core_files),
         "noise": noise_share(reasons),
         "noise_reasons": reasons,
-        "manifest": core_coverage(files, question.manifest_files) if question.manifest_files else None,
+        "manifest": core_coverage(manifests, question.manifest_files) if question.manifest_files else None,
         "prompt_chars": context["prompt_chars"],
+        "brief_chars": context.get("brief_chars", 0),
+        "brief_top_files": context.get("brief_top_files", []),
     }
 
 
@@ -221,14 +316,15 @@ def summarise(rows: list[dict]) -> dict:
     return {
         "questions": len(rows),
         "core": round(mean([r["core"] for r in rows]), 4),
+        "core_snippets": round(mean([r["core_snippets"] for r in rows]), 4),
         "noise": round(mean([r["noise"] for r in rows]), 4),
         "manifest": round(mean(manifest), 4) if manifest else None,
         "prompt_chars": round(mean([r["prompt_chars"] for r in rows])),
     }
 
 
-def run(sets: list[Path], split: str, cache_dir: Path) -> dict:
-    results: dict = {"repos": {}, "split": split}
+def run(sets: list[Path], split: str, cache_dir: Path, brief: bool = False) -> dict:
+    results: dict = {"repos": {}, "split": split, "brief": brief}
     all_rows: list[dict] = []
     for path in sets:
         question_set = load_overview_set(path)
@@ -239,7 +335,8 @@ def run(sets: list[Path], split: str, cache_dir: Path) -> dict:
         repo_id = f"overview-{question_set.name}"
         answers, config, options, settings, files = build_answers(root, repo_id, question_set.name, question_set.commit)
         agent = RetrievalAgent(answers)
-        rows = [score_question(q, context_for(agent, q.question, repo_id, root)) for q in chosen]
+        ob.clear_cache()
+        rows = [score_question(q, context_for(agent, q.question, repo_id, root, brief)) for q in chosen]
         results["repos"][question_set.name] = {"files_indexed": files, "rows": rows, "summary": summarise(rows)}
         results["settings"] = {
             "embedding_provider": config.embedding_provider,
@@ -264,26 +361,34 @@ def main() -> int:
     parser.add_argument("--split", choices=SPLITS, default="dev")
     parser.add_argument("--set", dest="sets", action="append", type=Path, help="question file (default: both)")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".codeatlas" / "eval-repos")
+    parser.add_argument("--brief", action="store_true", help="score the context with CODEATLAS_OVERVIEW_BRIEF=on")
     args = parser.parse_args()
 
-    result = run(args.sets or DEFAULT_SETS, args.split, args.cache_dir)
+    result = run(args.sets or DEFAULT_SETS, args.split, args.cache_dir, brief=args.brief)
     print(f"settings: {json.dumps(result.get('settings', {}), separators=(',', ':'))}")
-    print(f"split: {args.split}   (retrieval only; the live site runs other settings, see docs/RESULTS.md)")
+    print(f"split: {args.split}   brief: {'on' if args.brief else 'off'}   (retrieval only; no model)")
     for name, repo in result["repos"].items():
         print(f"\n{name}: {repo['files_indexed']} files indexed")
-        print(f"  {'id':<14}{'core':>6}{'noise':>7}{'manif':>7}{'chars':>7}  question")
+        print(f"  {'id':<14}{'core':>6}{'snip':>6}{'noise':>7}{'manif':>7}{'chars':>7}  question")
         for row in repo["rows"]:
             print(
-                f"  {row['id']:<14}{_pct(row['core'])}{_pct(row['noise'])}{_pct(row['manifest'])}"
-                f"{row['prompt_chars']:>7}  {row['question']}"
+                f"  {row['id']:<14}{_pct(row['core'])} {_pct(row['core_snippets'])}{_pct(row['noise'])}"
+                f"{_pct(row['manifest'])}{row['prompt_chars']:>7}  {row['question']}"
             )
             for item, reason in zip(row["files"], row["noise_reasons"], strict=True):
                 print(f"      {item}{'   <- ' + reason if reason else ''}")
+            if row["brief_top_files"]:
+                print(f"      brief top files: {', '.join(row['brief_top_files'])}")
         s = repo["summary"]
-        print(f"  {'mean':<14}{_pct(s['core'])}{_pct(s['noise'])}{_pct(s['manifest'])}{s['prompt_chars']:>7}")
+        print(
+            f"  {'mean':<14}{_pct(s['core'])} {_pct(s['core_snippets'])}{_pct(s['noise'])}{_pct(s['manifest'])}"
+            f"{s['prompt_chars']:>7}"
+        )
     o = result["overall"]
     print(
-        f"\noverall ({o['questions']} questions): core {o['core']:.3f}  noise {o['noise']:.3f}  manifest {_pct(o['manifest']).strip()}"
+        f"\noverall ({o['questions']} questions): core {o['core']:.3f}  core (snippets only) "
+        f"{o['core_snippets']:.3f}  noise {o['noise']:.3f}  manifest {_pct(o['manifest']).strip()}  "
+        f"chars {o['prompt_chars']}"
     )
     return 0
 
