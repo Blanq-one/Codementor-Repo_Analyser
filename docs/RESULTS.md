@@ -3029,3 +3029,164 @@ Every number or claim here comes from a command that can be re-run.
 - Notes: **the orchestrator, the LLM provider and the explain service are stand-ins that raise on any attribute.** A route reaching one of them is a guard that did not fire before the model was asked, which is the other half of what `require_known_repo` promises and is asserted here as well as in `tests/test_unknown_repo.py`
   **`test_session_expired.py` was not replaced.** It says what the message is, that a live repository is still served, and that `Node not found` and `File not found` survive; this one says that nothing else has crept in. Neither subsumes the other, and the overlap is nine `assert response.status_code == 404` lines that cost nothing
   **It reads `route.body_field.type_`, which is FastAPI internals.** If a future version moves it, `_body_model` returns `None` for every route and the floor test is what fails - deliberately, and with a message that points at the discovery rather than at nine endpoints that look broken
+
+### Decision: the rule an overview-context change will be read by, written before the overview sets were scored
+- Value: **no overview number exists when this entry is committed.** The overview sets (`eval/questions/overview/*.json`, 16 questions) and the scorer (`scripts/eval_overview.py`) are committed at 1199fa8 and 94b80ee; nothing has been run on the real checkouts. The only runs so far are the unit tests, which use a three-file repository written into a temporary folder.
+
+  **Why a new set.** Every earlier question set asks about one fact in one or two files. The site's four starter chips ask something else - what the project does, which files matter, how it is laid out, what it uses - and on the live site "Summarize what this codebase does" was answered from `_json.py`, `url_safe.py`, `encoding.py` and a test file, with `signer.py` and `serializer.py` left out. Nothing in this file measures that kind of question, so a change aimed at it would have nothing to be read against.
+
+  **What is measured, per question, on the context the default chat path would send** (top 5 snippets, then the mentor's prompt; see the docstring of `scripts/eval_overview.py` for what differs from the server):
+
+  | metric | definition | direction |
+  |---|---|---|
+  | core-file coverage | core files present in the context / core files; a file counts once however many spans it has | higher is better |
+  | noise share | slots that are a test file, a file under `docs/`, or a span overlapping an earlier slot of the same file / slots | lower is better |
+  | manifest coverage | manifest files (`pyproject.toml`, `README.md`) present / manifest files, dependency questions only | reported, **not in the rule**; zero for unindexed files by construction |
+  | prompt characters | characters of the formatted mentor prompt, no model call | reported, **not in the rule** |
+
+  **The rule.** A change to what an overview question is given is adopted only if all three hold, each on the means over both repositories:
+
+  * **dev (8 questions): mean core-file coverage is strictly higher than the incumbent's, *and***
+  * **dev: mean noise share is not higher than the incumbent's, *and***
+  * **held-out (the `test` split of this set, 8 questions): mean core-file coverage is not lower than the incumbent's.**
+
+  It must also leave `python scripts/eval_retrieval.py --split test` printing the shipped default's numbers (hit@5 0.850, MRR@10 0.778): a change that moves the code-question numbers is a different decision and gets its own entry.
+
+  **The held-out half is scored once.** One run for the incumbent and one per candidate, the numbers that come back are the numbers, and nothing is adjusted and re-scored on it. A candidate that fails is not tuned and tried again; that would make the held-out half a development set, which is what happened to the earlier held-out sets. Further tuning needs a new overview set written after these numbers are read.
+
+  **Which candidate is the incumbent.** What the committed server runs for the hash provider: hash embeddings, `structured` records, BM25 fusion, top 5. The live site runs the cloudflare provider with whole records and no BM25; this script cannot reproduce that without API calls and so does not try
+- Command: no run. This entry fixes the rule the next entry's data will be read by
+- Dataset/repo: `eval/questions/overview/itsdangerous.json` and `flask.json`, 8 questions each (4 `dev`, 4 `test`), pinned at https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8. **Not yet scored under anything**
+- Date: 2026-11-07
+- Commit: decided at 94b80ee and committed on top of it; no code changed by this entry
+- Notes: **core_files are one person's judgement, written from each repository's file listing and README without opening a source file, and that is the weakest part of this measurement.** Several are guesses from a file's name (`_json.py`, `encoding.py`, `wrappers.py`, `sansio/scaffold.py`) and the reasoning beside each says so. They were not chosen blind to retrieval: the default retrieval output for the four starter questions on both repositories had been looked at earlier in the same working session, before the files were written, so the starters' core files may lean toward what a good answer plainly needs rather than being independent of what the search returned.
+  **Eight questions is very small.** One question is 0.125 of a mean, so the rule can turn on one question moving one file in or out. The per-repository tables are reported beside the overall ones for that reason.
+  **The two halves are not independent in topic.** Each of the four topics (summary, files, architecture, dependencies) appears once in each half, as a starter in one and a paraphrase in the other, because a split by topic would have left one half with no dependency question. A change that helps "architecture" helps both halves, so held-out is a check against overfitting wording, not against overfitting topic.
+  **Coverage counts files, not usefulness.** A context that holds `signer.py` through a one-line span counts the same as one that holds the whole class. The noise share is the check that a high coverage was not bought with slots that are mostly nothing
+
+### Check: the incumbent default on the overview sets - core-file coverage 0.233 dev, 0.269 held-out, and over half the slots are noise
+- Value: the shipped hash configuration (hash embeddings, `structured` records, BM25 fusion, top 5, stopwords dropped, 20 candidates) scored on `eval/questions/overview`, under the rule written at 6174e65. **No candidate is scored here and nothing is adopted; this is the number any later change has to beat.** The held-out half was scored once.
+
+  | split | repo | n | core coverage | noise share | manifest | prompt chars |
+  |---|---|---|---|---|---|---|
+  | dev | itsdangerous | 4 | 0.400 | 0.450 | 0.000 | 5,333 |
+  | dev | flask | 4 | 0.063 | 0.600 | 0.000 | 4,762 |
+  | **dev** | **overall** | **8** | **0.233** | **0.525** | **0.000** | 5,048 |
+  | held-out | itsdangerous | 4 | 0.425 | 0.600 | 0.000 | 4,658 |
+  | held-out | flask | 4 | 0.113 | 0.550 | 0.000 | 5,295 |
+  | **held-out** | **overall** | **8** | **0.269** | **0.575** | **0.000** | 4,976 |
+
+  **What it shows.**
+  * **Six of the sixteen contexts hold none of their core files** (flask 02, 03, 04, 05, 08 and itsdangerous 08). Eleven of sixteen have a noise share of 0.6 or more.
+  * **The starters are not the worst.** "Show me the architecture overview" on flask is 0.80 noise: four of five slots are test files (`typing_route.py` twice, `test_cli.py` twice) and the fifth is a `cli.py` fragment. "What does this project do?" on flask is three spans of `tests/test_instance_config.py`, `docs/conf.py` and a one-line `globals.py` span.
+  * **itsdangerous is better than flask on both numbers**, and the best single result is "What are the most important files?" on itsdangerous: 1.00 coverage, 0.20 noise (`serializer.py` twice, `signer.py`, `timed.py`, and one overlapping `serializer.py` span). Why this one question did well was not investigated; with eight questions it is one result, not a pattern.
+  * **Overlap is real but is not the main noise.** Overlapping spans are the largest single reason in itsdangerous (`timed.py:72-108` beside `71-108`; `signer.py:48-64` beside `62-64`); tests are the largest in flask.
+  * **Manifest coverage is 0.000 everywhere, by construction**: `pyproject.toml` and `README.md` are not in `_SUFFIX_MAP`, so no record points at them. It cannot move unless something other than retrieval supplies them.
+  * **Prompt size is about 5,000 characters of a 6,000 cap**, roughly 1,250 tokens at the repository's 4-characters-per-token figure, in line with the "about 1,400 tokens every question" of snippets recorded at 9690592. A snippet that does not fit is dropped whole, which is why flask's "most important files" kept three of five.
+
+  **The shipped default's code-question numbers are unchanged**: `scripts/eval_retrieval.py --split test` prints hit@5 0.850 and MRR@10 0.778 (itsdangerous 0.800 / 0.828, flask 0.900 / 0.729) at 6174e65. Nothing in this branch touches a code path.
+
+  **The live site does not run this configuration.** It runs the cloudflare provider with whole records and no BM25, and this run cannot reproduce that without API calls, which were not made. The live symptom (answers from `_json.py`, `url_safe.py`, `encoding.py` and a test file) is a different set of files from any recorded here, so these numbers show that the failure exists under the committed hash default too, not how large it is on the site
+- Command: `.\.venv\Scripts\python.exe scripts/eval_overview.py --split dev`, then once `.\.venv\Scripts\python.exe scripts/eval_overview.py --split test`; and `.\.venv\Scripts\python.exe scripts/eval_retrieval.py --split test` for the unchanged code-question numbers. No server, no model, no network; the pinned checkouts were already in `.codeatlas/eval-repos`
+- Dataset/repo: `eval/questions/overview/*.json`, 16 questions, https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8
+- Date: 2026-11-07
+- Commit: 6174e65 (the state measured); the scripts and question files are unchanged since 94b80ee and 1199fa8
+- Notes: **eight questions per split, one repository's worth of judgement in the core files.** A mean moves by 0.125 when one question moves from 0 to 1, and the core files were chosen from file names and a README (see the previous entry). Treat 0.233 and 0.269 as the same number: the held-out half is not independent of the dev half in topic, and the difference between them is smaller than one question.
+  **`prefix_metadata` puts the file path into each embedded text**, so a path word such as "tests" or "docs" can pull those files toward any question that shares a word with it; this run does not separate that from the keyword rerank, and no setting was changed to find out.
+  **The scorer builds its own in-memory index** as the retrieval eval does, not the server's on-disk one, and skips the follow-up rewrite an overview question never needs. It imports `_PROMPT` and `_numbered` from `coding_mentor_agent.py` because the final prompt is assembled inside the call that invokes the model and nothing public stops short of it
+
+### Change: the overview labels corrected from the files' source, and the incumbent rescored under them
+- Value: **the core_files and manifest_files in `eval/questions/overview/*.json` were corrected after they were first written (1199fa8), from reading each file's source, and the incumbent was rescored under the corrected labels so that any later candidate is read against the same ones.** The held-out half was already scored once under the old labels (the entry at c7587f4); **this second held-out scoring of the unchanged incumbent is a re-baseline, not a new selection**, and no candidate is involved.
+
+  **What was changed, each reason from the source** (the old labels were written from file names and READMEs; these were checked by opening the files):
+
+  | repo | topic | change | reason read in the source |
+  |---|---|---|---|
+  | itsdangerous | dependencies | add `signer.py` | imports `hashlib` and `hmac`, the actual cryptographic dependency |
+  | itsdangerous | dependencies | drop `README.md` from the manifest | it names no library or dependency |
+  | itsdangerous | dependencies | `pyproject.toml` kept, reason now "declares no runtime dependencies" | it has no `dependencies` key, only dev and docs groups; the earlier reason was wrong |
+  | itsdangerous | read first | add `__init__.py` | 17 re-exports in one short file, the quickest map of the public API |
+  | itsdangerous | architecture | add `exc.py` | the public exception hierarchy `BadData` -> `BadSignature` -> `BadTimeSignature` -> `SignatureExpired` |
+  | flask | summary | add `sansio/scaffold.py` | `Scaffold.route` (line 344) is the `@app.route` decorator the README example uses |
+  | flask | most important files, architecture | add `sansio/blueprints.py` (keep `blueprints.py`) | `BlueprintSetupState` and `register_blueprint` live there; `blueprints.py` is a thin subclass of it |
+  | flask | architecture | add `globals.py` | `current_app`, `g`, `request` and `session` are `LocalProxy` objects over context variables |
+  | flask | dependencies | add `cli.py` | imports `click`, a declared dependency, for `FlaskGroup` and `run_command` |
+
+  **No retrieval result was used to choose any of these.** That is a statement about the method, not a guarantee of independence: output of this same search on the starter questions had been looked at earlier in the working session, so the corrections were not made by someone who had never seen what retrieval returns.
+
+  **Left out, and why.**
+  * `encoding.py` was **not** added to architecture, because of circularity: the planned brief ranks files by import in-degree, `encoding.py` is imported by four sibling modules, and adding it would have credited the brief for surfacing a file the labels were bent toward.
+  * `url_safe.py` was not added to the itsdangerous dependency set (its `zlib` use is real but optional), and `signals.py` and `sessions.py` were not added to flask's, because `pyproject.toml` already names blinker and itsdangerous.
+  * **`exc.py` was added, and it is the most-imported file in itsdangerous** (imported by `signer`, `serializer`, `timed`, `url_safe`, `encoding` and `__init__`). It was added on the content of the file, as the public exception tree, but a brief ranking by in-degree will credit it for that reason too. `globals.py` and `sansio/scaffold.py` in flask may be in the same position; their in-degree was not counted. For that reason the step that evaluates the brief reports coverage two ways: counting only the final snippets, and counting snippets plus files the brief names.
+
+  **The incumbent under the corrected labels** (hash embeddings, `structured` records, BM25, top 5; same settings and contexts as before):
+
+  | split | repo | n | core coverage | was | noise share | manifest |
+  |---|---|---|---|---|---|---|
+  | dev | itsdangerous | 4 | 0.438 | 0.400 | 0.450 | 0.000 |
+  | dev | flask | 4 | 0.050 | 0.063 | 0.600 | 0.000 |
+  | **dev** | **overall** | **8** | **0.244** | 0.233 | **0.525** | **0.000** |
+  | held-out | itsdangerous | 4 | 0.500 | 0.425 | 0.600 | 0.000 |
+  | held-out | flask | 4 | 0.169 | 0.113 | 0.550 | 0.000 |
+  | **held-out** | **overall** | **8** | **0.335** | 0.269 | **0.575** | **0.000** |
+
+  **Only the core-coverage column moved.** Noise share, manifest coverage and prompt characters are identical to the previous entry for all sixteen questions, which is the check that the contexts did not change: the same search produced the same snippets and only the labels differ. The shipped code-question numbers are unchanged: `scripts/eval_retrieval.py --split test` prints hit@5 0.850 and MRR@10 0.778.
+
+  **Why coverage rose, and what that does not mean.** Most of the held-out gain, 0.269 to 0.335, is two questions whose contexts already held a newly-labelled file: itsdangerous "What frameworks and libraries are used?" now credits `signer.py` (0 to 0.33), and flask's same question now credits `cli.py` (0 to 0.33). Nothing about retrieval improved. A higher baseline is a different ruler, not a better search, and the old and new columns must not be compared as if they were two runs of one metric
+- Command: `.\.venv\Scripts\python.exe scripts/eval_overview.py --split dev`, then `.\.venv\Scripts\python.exe scripts/eval_overview.py --split test`, and `.\.venv\Scripts\python.exe scripts/eval_retrieval.py --split test`. No server, no model, no network
+- Dataset/repo: `eval/questions/overview/*.json` at https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8
+- Date: 2026-11-07
+- Commit: 9611ca2 (the state measured, with the corrected labels); scripts unchanged since 94b80ee
+- Notes: **the rule at 6174e65 is unchanged** and any candidate is now read against the 0.244 dev and 0.335 held-out above, not against the earlier figures.
+  **Eight questions per split.** One question moving from 0 to 1 is 0.125 of a mean, so the 0.011 dev change is noise-sized and the held-out change is two questions' worth.
+  **The core lists are still one reader's judgement.** They are now checked against source for the files named above, but `__init__.py`, `exc.py` and `globals.py` were each argued from content and could be argued out
+
+### Feature: overview_brief.py, a deterministic description of a repository, built and not yet used by anything
+- Value: `codeatlas/services/qa/overview_brief.py` builds a text block of at most 3,500 characters from the repository on disk, with no model call: a capped file tree, the files other files import most, dependency names, and the README's opening. **It is not wired into any chat path and has no setting**; a test asserts that nothing under `codeatlas/` imports it. Every chat path behaves exactly as before, and `scripts/eval_retrieval.py --split test` still prints hit@5 0.850 and MRR@10 0.778.
+
+  **What it holds.** At most 40 paths with sizes (hidden, tests, docs, examples, vendored, generated, lock, binary and secret-looking files left out; top-level files first, then code shallowest-first); up to 8 files ranked by import in-degree, from the existing `ImportGraphBuilder` plus a resolver that maps the module names it returns to files; dependency **names only** from `pyproject.toml` and `requirements*.txt`; the first 1,500 characters of the README, with HTML-only lines dropped and key-like strings replaced.
+
+  **Safety.** Every file is opened only after `files_controller._safe_join`, the check `/files/content` uses; files over 1,000,000 bytes or containing a NUL are not read. The block opens by saying it is data to describe and not instructions, the README sits between `<<<README_DATA` and `README_DATA>>>`, and a marker typed inside the README is defused. A path with whitespace in it and a dependency entry that is not a plain package name cannot carry a sentence in. It never raises: with no import graph it is the tree, the dependency names and the README; with nothing readable it is an empty string.
+
+  **The two pinned repositories** (at the corrected-label commit's checkouts):
+
+  | repo | characters | files shown | most-imported lines | dependencies line |
+  |---|---|---|---|---|
+  | itsdangerous | 2,568 | 13 of 13 | 7 (the 8th file is imported by none) | declares no runtime dependencies |
+  | flask | 3,252 | 30 of 30 | 8 | blinker, click, itsdangerous, jinja2, markupsafe, werkzeug (+ 2 optional) |
+
+  **Import in-degree of every labelled core file, among the code files in the brief's scope** (8 files in itsdangerous, 24 in flask; tests, docs and examples are neither importers nor targets). "In top 8" is membership in the brief's most-imported list, which is by in-degree alone.
+
+  | repo | file | rank | in-degree | in top 8 | topics that label it |
+  |---|---|---|---|---|---|
+  | itsdangerous | `exc.py` | 1/8 | 6 | yes | architecture |
+  | itsdangerous | `encoding.py` | 2/8 | 5 | yes | dependencies |
+  | itsdangerous | `serializer.py` | 3/8 | 3 | yes | summary, files, read first, architecture |
+  | itsdangerous | `signer.py` | 4/8 | 3 | yes | summary, files, read first, architecture, dependencies |
+  | itsdangerous | `timed.py` | 5/8 | 2 | yes | summary, files, read first, architecture |
+  | itsdangerous | `_json.py` | 6/8 | 1 | yes | dependencies |
+  | itsdangerous | `url_safe.py` | 7/8 | 1 | yes | summary, architecture |
+  | itsdangerous | `__init__.py` | 8/8 | 0 | no | read first, architecture |
+  | flask | `globals.py` | 1/24 | 12 | yes | architecture |
+  | flask | `wrappers.py` | 3/24 | 9 | yes | dependencies |
+  | flask | `__init__.py` | 4/24 | 8 | yes | summary, read first |
+  | flask | `sansio/app.py` | 5/24 | 7 | yes | files, read first, architecture |
+  | flask | `app.py` | 6/24 | 6 | yes | summary, files, read first, architecture |
+  | flask | `ctx.py` | 7/24 | 5 | yes | architecture |
+  | flask | `sansio/scaffold.py` | 8/24 | 5 | yes | summary, files, architecture |
+  | flask | `templating.py` | 11/24 | 4 | no | summary, dependencies |
+  | flask | `cli.py` | 12/24 | 3 | no | summary, dependencies |
+  | flask | `blueprints.py` | 14/24 | 2 | no | files, architecture |
+  | flask | `sansio/blueprints.py` | 18/24 | 2 | no | files, architecture |
+
+  **What this means for scoring the brief.** In itsdangerous the most-imported list holds 7 of the 8 code files, and the tree lists all 13 files, so "named in the brief" covers almost every itsdangerous label by construction: seven of its eight labelled files are in the list **only because of in-degree, and in-degree is nearly everything in a package that small**. Flask discriminates: seven of its eleven labelled files are in the list and four are not (`templating.py`, `cli.py` and both `blueprints.py` files). `exc.py`, `globals.py` and `sansio/scaffold.py` are all in the list, ranked 1, 1 and 8, so the brief will be credited for them for exactly the reason the labels were flagged. `sansio/scaffold.py` sits on the edge: it is tied at 5 with `ctx.py` and takes the 8th place only because of the path order used to break ties. A later evaluation should read the flask rows and the itsdangerous rows separately, and not average a near-automatic itsdangerous gain into the headline
+- Command: `.\.venv\Scripts\python.exe -W ignore -c "from pathlib import Path; from codeatlas.services.qa.overview_brief import build_overview_brief as b; [print(n, len(b(Path(p)))) for n, p in (('itsdangerous', '.codeatlas/eval-repos/itsdangerous-672971d66a2e'), ('flask', '.codeatlas/eval-repos/flask-d73fa1cdcbd8'))]"` prints the two lengths; the in-degree ranks come from `import_ranking` on the same two folders; tests with `.\.venv\Scripts\python.exe -m pytest tests/test_overview_brief.py`. No server, no model, no network
+- Dataset/repo: https://github.com/pallets/itsdangerous 672971d66a2e and https://github.com/pallets/flask d73fa1cdcbd8; the labels are those of `eval/questions/overview/*.json` at 9611ca2
+- Date: 2026-11-07
+- Commit: 893c9da
+- Notes: **nothing here is a result about answer quality.** This entry builds an input and counts files; whether a model answers an overview question better with the block in front of it needs model calls, which were not made.
+  **The README text is untrusted input and the framing is a request, not a barrier.** The marker and the opening sentence make it hard for the README to close the frame or pass as the system's voice, and a test checks both; a model may still follow text it was told to treat as data, and nothing in this module can prevent that.
+  **The secret screen is a short list of patterns.** It replaced the itsdangerous README's example token (`eyJ...`) with `[redacted]` and left the signature half behind it; it would miss a credential shaped like none of them. Secret-looking file names are left out of the tree by name, not by content.
+  **The containment helper is imported from a controller.** `_safe_join` lives in `files_controller.py`, a module this branch must not edit, so it is imported inside the function that needs it (a top-level import would be a cycle once the agents import this module). Moving it to a shared utility is the right fix and touches that controller, so it is left as a follow-up for after batch-14. If the helper is renamed, the containment tests fail and the brief is empty rather than uncontained.
+  **The symlink test was skipped on this machine** (creating a symlink needs a privilege Windows withholds by default), so the claim that a link pointing outside the repository is not followed rests on `_safe_join` and on the test that replaces it with a function returning None, not on a link actually created here.
+  **Timing is one run.** itsdangerous took 1,243 ms and flask 77 ms in the same process, the first carrying the one-off import of the parser and `networkx`; the brief has not been timed on a 5,000-file repository, and nothing is cached, so it would be rebuilt for every overview question
