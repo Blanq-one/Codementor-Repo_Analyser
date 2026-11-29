@@ -3200,3 +3200,32 @@ Every number or claim here comes from a command that can be re-run.
 - Date: 2026-11-28
 - Commit: 4ec2270
 - Notes: **the symlink tests ran on this machine** (Linux under WSL2), where the previous entry recorded them skipped on Windows: `test_symlink_outside_root_rejected` and the brief's "symlink that points outside the repository is not followed" test both passed here, so that claim now rests on a link actually created, not only on the substitute test
+
+### Feature: a rule-based overview detector, built and not yet used by anything
+- Value: `codeatlas/services/qa/overview_detector.py` decides, with no model call, whether a question is about the repository as a whole. It normalises the question (case, curly quotes, punctuation, hyphens, "what's", a leading "please" / "can you" / "could you" and similar, a trailing "please" / "for me" / "to me") and then requires **the whole question** to match one of 33 templates whose subject slot accepts only words that name the repository ("this project", "the codebase", "the repo", "it", ...), never an identifier. Before any template is tried, a question with a code mark (backtick, brackets, `_`, `/`, `=`, `#`, `:`, or a dot inside a word such as `Signer.sign`) is rejected, as is one over 120 characters or 16 words. **Nothing calls it yet.**
+
+  **Measured on every question set in the repository** (`scripts/eval_overview_detector.py`). FP is a code question called overview; miss is an overview question not called one; "screened" is rejected before any template.
+
+  | set | expect | n | said yes | FP | miss | screened |
+  |---|---|---|---|---|---|---|
+  | dev (`eval/questions/*.json`) | code | 20 | 0 | 0 | - | 2 |
+  | held-out (same files, test) | code | 20 | 0 | 0 | - | 4 |
+  | holdout2 | code | 20 | 0 | 0 | - | 7 |
+  | holdout3 | code | 20 | 0 | 0 | - | 7 |
+  | structural (rendered) | code | 49 | 0 | 0 | - | 33 |
+  | answer smoke | code | 15 | 0 | 0 | - | 3 |
+  | hard negatives (constructed) | code | 27 | 0 | 0 | - | 8 |
+  | overview dev | overview | 8 | 8 | - | 0 | 0 |
+  | overview held-out | overview | 8 | 8 | - | 0 | 0 |
+  | paraphrases (constructed) | overview | 30 | 30 | - | 0 | 0 |
+
+  **False positive list: empty on every code set. Miss list: empty on every overview set.**
+- Command: `.venv/bin/python scripts/eval_overview_detector.py`; tests with `.venv/bin/python -m pytest tests/test_overview_detector.py`. No server, no model, no network
+- Dataset/repo: `eval/questions/*.json` (dev and test splits), `eval/questions/holdout2/*.json`, `eval/questions/holdout3/*.json`, `eval/structural_questions.json`, `eval/answer_smoke_questions.json`, `eval/questions/overview/*.json`, and the constructed `eval/overview_detector_cases.json`
+- Date: 2026-11-28
+- Commit: 57161f6
+- Notes: **the overview sets are 8 distinct questions, each asked of two repositories**, so "16 of 16" is eight phrasings. The constructed paraphrases and hard negatives were written by the person who wrote the templates, after a draft had been spot-checked, so their zero errors are a regression check, not evidence of recall.
+  **An untuned probe was run once, before the last edit.** Of 38 phrasings written without looking at the templates (including 10 of the site's non-repository chips such as "Explain the data pipeline"), it missed "What's this repo about?", "Explain this project to me", "How does this project work?", "What's the folder structure?", "Describe the codebase architecture", "Which files matter most?" and "What external packages are required?"; those gaps were then closed in the normaliser and templates, so the probe is no longer untuned either. None of the probe's code-flavoured or general chips said yes.
+  **Deliberate misses**, kept and tested: "What is this?", "What is it?", "What does the code do?", "How is the app set up?" (in a web framework "the app" is an object), "What does flask do?" and "How is flask organised?" (the repository's own name is not known to the detector), "What is the entry point?", "What is the main file?", "How do the modules relate to each other?", "What dependencies does this have?", "Can you give me a tour of the code?".
+  **The structural set has no question text**; it stores a kind and a subject, rendered here as "Where is {subject} defined?", "Who calls {subject}?" and "Which files import {subject}?". 33 of 49 are screened by the code-mark rule alone (dotted or underscored subjects), so that row mostly measures the screen, not the templates.
+  **"it" is accepted as the repository** ("what does it depend on?" is one of the overview set's questions). In a conversation, `followup.needs_rewrite` sends any question containing "it" to the rewrite first, so the detector must be run on the rewritten question when wired, or "what does it do?" about `Signer` would match
