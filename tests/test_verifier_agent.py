@@ -150,3 +150,86 @@ def test_as_dict_shape(root) -> None:
     data = verify_answer("`Signer` at src/signer.py (lines 3-5).", root).as_dict()
     assert set(data) == {"total", "passed", "failed", "identifiers_checked", "items"}
     assert set(data["items"][0]) == {"citation", "ok", "reasons", "identifiers_checked", "in_prompt"}
+
+
+# ---------- a name may also be the definition whose body contains the range ----------
+
+NESTED = "\n".join(
+    [
+        "class Outer:",  # 1
+        "    def method(self):",  # 2
+        "        def inner():",  # 3
+        "            return 1",  # 4
+        "        return inner()",  # 5
+        "",  # 6
+        "    def second(self):",  # 7
+        "        return 2",  # 8
+        "",  # 9
+        "class Other:",  # 10
+        "    def third(self):",  # 11
+        "        return 3",  # 12
+        "",  # 13
+        "def top():",  # 14
+        "    return 4",  # 15
+    ]
+)
+
+
+@pytest.fixture
+def nested(tmp_path):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "nested.py").write_text(NESTED, encoding="utf-8")
+    (tmp_path / "pkg" / "elsewhere.py").write_text("class Foreign:\n    pass\n", encoding="utf-8")
+    return tmp_path
+
+
+def result(answer, root):
+    return verify_answer(answer, root).items[0]
+
+
+def test_the_class_whose_body_holds_a_methods_range_is_accepted(root) -> None:
+    item = result("`Signer` is in src/signer.py (lines 4-5).", root)
+    assert item.ok and item.identifiers_checked == 1
+
+
+def test_the_class_and_the_method_together_are_accepted(root) -> None:
+    assert result("`Signer.sign` is in src/signer.py (lines 4-5).", root).ok
+
+
+def test_a_range_inside_a_method_accepts_the_method_and_the_class(nested) -> None:
+    for name in ("Outer", "method", "inner"):
+        assert result(f"`{name}` is in pkg/nested.py (lines 4-4).", nested).ok, name
+
+
+def test_a_name_from_a_different_class_still_fails(nested) -> None:
+    item = result("`Other` is in pkg/nested.py (lines 8-8).", nested)
+    assert not item.ok and item.reasons == (f"{IDENTIFIER_MISSING}:Other",)
+    assert not result("`third` is in pkg/nested.py (lines 8-8).", nested).ok
+
+
+def test_a_sibling_method_is_not_an_enclosing_definition(nested) -> None:
+    assert not result("`second` is in pkg/nested.py (lines 4-4).", nested).ok
+
+
+def test_a_name_from_another_file_still_fails(nested) -> None:
+    assert not result("`Foreign` is in pkg/nested.py (lines 8-8).", nested).ok
+
+
+def test_a_class_is_not_enclosing_a_range_that_begins_after_it_ends(nested) -> None:
+    assert not result("`Outer` is in pkg/nested.py (lines 15-15).", nested).ok
+    assert result("`top` is in pkg/nested.py (lines 15-15).", nested).ok
+
+
+def test_a_module_level_range_has_no_enclosing_names(root) -> None:
+    assert not result("`Signer` is in src/signer.py (lines 10-11).", root).ok
+
+
+def test_a_range_spanning_two_methods_is_enclosed_by_the_class_only(nested) -> None:
+    assert result("`Outer` is in pkg/nested.py (lines 2-8).", nested).ok
+    assert result("`method` is in pkg/nested.py (lines 2-8).", nested).ok  # it is in the range itself
+
+
+def test_the_hard_failures_are_unchanged_by_it(nested) -> None:
+    assert result("`Outer` is in pkg/missing.py (lines 4-4).", nested).reasons == (FILE_MISSING,)
+    assert result("`Outer` is in pkg/nested.py (lines 4-400).", nested).reasons == (RANGE_OUTSIDE_FILE,)
+    assert result("`Outer` is in pkg/nested.py (lines 5-4).", nested).reasons == (RANGE_INVALID,)

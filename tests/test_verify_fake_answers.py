@@ -15,8 +15,8 @@ from scripts import verify_fake_answers as fake
 
 COMMITTED = Path(__file__).resolve().parent.parent / "eval" / "results" / "experiments" / "verifier-fake-answers.json"
 
-# The one variant that is *expected* to disagree with its label; see the script's docstring.
-KNOWN_WEAKNESS = "known weakness: class named for its method"
+ENCLOSING = "correct: enclosing class named for its method"
+DIFFERENT_CLASS = "wrong: name of a different class"
 
 
 @pytest.fixture(scope="module")
@@ -33,17 +33,17 @@ def test_every_variant_applies_to_a_real_number_of_snippets(result) -> None:
     assert all(row["n"] > 100 for name, row in result["variants"].items() if "shifted" not in name)
 
 
-def test_every_correct_citation_format_passes_except_the_known_weakness(result) -> None:
+def test_every_correct_citation_passes(result) -> None:
     for name, row in result["variants"].items():
-        if fake.VARIANTS[name][0] == fake.PASS and name != KNOWN_WEAKNESS:
+        if fake.VARIANTS[name][0] == fake.PASS:
             assert row["as_expected"] == row["n"], name
 
 
-def test_the_known_weakness_is_real_and_stays_reported(result) -> None:
-    """Naming a method's class cites a line outside the range. If this ever passes, the verifier
-    changed on purpose and the README of the result has to say so - it is not a number to tune."""
-    row = result["variants"][KNOWN_WEAKNESS]
-    assert row["n"] > 100 and row["as_expected"] == 0
+def test_the_class_named_for_its_method_now_passes_and_a_different_class_still_fails(result) -> None:
+    """The measured weakness: 515 of 515 failed before the verifier accepted the enclosing name."""
+    enclosing, different = result["variants"][ENCLOSING], result["variants"][DIFFERENT_CLASS]
+    assert enclosing["n"] > 100 and enclosing["as_expected"] == enclosing["n"]
+    assert different["n"] > 50 and different["as_expected"] == different["n"]
 
 
 def test_every_deliberately_wrong_citation_is_caught_and_every_non_citation_ignored(result) -> None:

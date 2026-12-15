@@ -6,6 +6,10 @@
    "expect": "pass",
    "what": "folder left off"
   },
+  "correct: enclosing class named for its method": {
+   "expect": "pass",
+   "what": "the class line is above the cited range"
+  },
   "correct: in backticks": {
    "expect": "pass",
    "what": "the whole citation in backticks"
@@ -25,10 +29,6 @@
   "correct: single line": {
    "expect": "pass",
    "what": "path (line a)"
-  },
-  "known weakness: class named for its method": {
-   "expect": "pass",
-   "what": "the class line is outside the cited range"
   },
   "not a citation: bare file name": {
    "expect": "ignored",
@@ -50,6 +50,10 @@
    "expect": "fail",
    "what": "an identifier that is not in the cited lines"
   },
+  "wrong: name of a different class": {
+   "expect": "fail",
+   "what": "a class in the same file whose body does not hold the range"
+  },
   "wrong: range past end of file": {
    "expect": "fail",
    "what": "lines 1000+ past the last line"
@@ -64,6 +68,11 @@
    "as_expected": 1010,
    "extracted": 1010,
    "n": 1010
+  },
+  "correct: enclosing class named for its method": {
+   "as_expected": 515,
+   "extracted": 515,
+   "n": 515
   },
   "correct: in backticks": {
    "as_expected": 1010,
@@ -90,11 +99,6 @@
    "extracted": 690,
    "n": 690
   },
-  "known weakness: class named for its method": {
-   "as_expected": 0,
-   "extracted": 515,
-   "n": 515
-  },
   "not a citation: bare file name": {
    "as_expected": 1010,
    "extracted": 1010,
@@ -116,6 +120,11 @@
    "n": 1010
   },
   "wrong: name from another file": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: name of a different class": {
    "as_expected": 1010,
    "extracted": 1010,
    "n": 1010

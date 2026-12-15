@@ -7,7 +7,9 @@ lines that do not contain it. This reads the answer's own text and checks, per c
 * the file exists inside the repository root (containment checked by `_safe_join`);
 * the line range lies within the file;
 * the identifiers the answer attributes to that range (backticked names in the same sentence)
-  appear in those lines.
+  appear in those lines, **or** are the name of a class or function whose body contains the
+  range (a method's range is correctly described as "in `Signer`" although the `class` line is
+  above it). A name from another file or from a class that does not contain the range still fails.
 
 It checks citation hygiene, **not truth**: a name that is present in the range can still be
 described wrongly. A name that is absent can still be right (an import at the top of the file,
@@ -43,6 +45,7 @@ _CITATION = re.compile(
 )
 _FENCE = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
 _BACKTICKED = re.compile(r"`([^`\n]+)`")
+_DEFINITION = re.compile(r"^(?P<indent>[ \t]*)(?:async\s+def|def|class)\s+(?P<name>[A-Za-z_]\w*)")
 _IDENT = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z`\[(-])|\n+")
 _EXT_TAIL = re.compile(rf"\.(?:{_EXTENSIONS})$", re.IGNORECASE)
@@ -257,6 +260,7 @@ def _check(
 
     # Several citations in one sentence: a name may belong to any of their ranges.
     haystack = []
+    enclosing: set[str] = set()
     for other in sentence_cites:
         other_path = _resolve(other.path, root, snippets)
         other_lines = _lines(other_path, cache) if other_path is not None else None
@@ -265,8 +269,9 @@ def _check(
         other_end = other.end if other.end is not None else other.start
         if 1 <= other.start <= other_end <= len(other_lines):
             haystack.append("\n".join(other_lines[other.start - 1 : other_end]))
+            enclosing |= _enclosing_names(other_lines, other.start, other_end)
     body = "\n".join(haystack)
-    missing = [name for name in names if not _present(name, body)]
+    missing = [name for name in names if not _present(name, body) and name.rsplit(".", 1)[-1] not in enclosing]
     if missing:
         return CitationCheck(item.text, False, (f"{IDENTIFIER_MISSING}:{','.join(missing)}",), len(names), in_prompt)
     return CitationCheck(item.text, True, (), len(names), in_prompt)
@@ -346,6 +351,40 @@ def _attributed(text: str, item: _Found) -> list[str]:
             continue
         if raw not in names:
             names.append(raw)
+    return names
+
+
+def _indent(line: str) -> int:
+    return len(line.expandtabs()) - len(line.expandtabs().lstrip())
+
+
+def _enclosing_names(lines: list[str], start: int, end: int) -> set[str]:
+    """Names of the classes and functions whose bodies contain lines `start..end` (1-based).
+
+    A definition encloses the range when it begins above it, is indented less than the range's
+    first code line, and its body - every following line until one indented no deeper than the
+    definition - runs at least to `end`. Indentation is the whole test, so it is right for Python
+    and a harmless no-match for files that do not nest by indentation.
+    """
+    code = next((line for line in lines[start - 1 : end] if line.strip()), None)
+    if code is None:
+        return set()
+    floor = _indent(code)
+    names: set[str] = set()
+    for number in range(start - 1, 0, -1):
+        match = _DEFINITION.match(lines[number - 1])
+        if match is None or _indent(lines[number - 1]) >= floor:
+            continue
+        depth = _indent(lines[number - 1])
+        last = number
+        for later in range(number + 1, len(lines) + 1):
+            text = lines[later - 1]
+            if text.strip() and _indent(text) <= depth:
+                break
+            last = later
+        if last >= end:
+            names.add(match.group("name"))
+        floor = depth  # only a definition indented less than this one can enclose the range too
     return names
 
 
