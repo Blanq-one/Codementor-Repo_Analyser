@@ -939,9 +939,10 @@ HEADLINE_LABELS = {
     "hash": ("hash — the default", "structured records, BM25 fusion on"),
     "cloudflare": ("cloudflare — opt-in", "whole records, no fusion"),
 }
-# The two sets a headline figure may come from. Both were written after the configurations
-# were chosen and scored once each, which is the whole reason they are the ones shown: the
-# original held-out split was reused for run after run and flatters everything on it.
+# The two sets a headline figure may come from. Both were first scored after the configurations
+# were chosen (holdout2 was written before that choice, holdout3 after it), which is the whole
+# reason they are the ones shown: the original held-out split was reused for run after run and
+# flatters everything on it.
 HEADLINE_SPLITS = ("holdout2", "holdout3")
 HEADLINE_METRICS = ("mrr@10", "hit@5")
 
@@ -998,7 +999,9 @@ def headline(experiments_block: dict, structural_block: dict, timing_block: dict
             "holdout3": experiments_block["splits"]["holdout3"],
         },
         "splits_note": (
-            "Both sets were written after the configurations were chosen and scored once each. "
+            "Both sets were first scored after the configurations were chosen, and each configuration "
+            "was scored once on each of them; holdout2 was written before that choice and was later "
+            "reused, holdout3 was written after it. "
             "The original held-out split is not shown here, because it was reused run after run."
         ),
         "metrics": list(HEADLINE_METRICS),
