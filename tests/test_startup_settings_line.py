@@ -46,6 +46,8 @@ FIELDS_READ = {
     "chat_mode",
     # "off" or "on", validated at load; added deliberately with the setting it reports.
     "overview_brief",
+    # "off" or "on", validated at load; added deliberately with the setting it reports.
+    "citation_verifier",
     "llm_model",
     "llm_reasoning_effort",
     # Read by reasoning_effort_kwargs, which decides the "sent for this model" answer.
@@ -71,7 +73,7 @@ class Recorder:
 def test_the_line_names_all_seven_settings() -> None:
     assert effective_settings_line(CONFIG) == (
         f"{PREFIX} embedding_provider=hash, record_format=structured, bm25=on, "
-        "chat_mode=legacy, overview_brief=off, llm_model=openai/gpt-oss-20b, "
+        "chat_mode=legacy, overview_brief=off, citation_verifier=off, llm_model=openai/gpt-oss-20b, "
         "reasoning_effort=unset (sent for this model: no)"
     )
 
@@ -87,7 +89,7 @@ def test_the_defaults_in_the_line_are_the_defaults_in_the_config() -> None:
 
 def test_an_overview_brief_that_is_on_says_on() -> None:
     line = effective_settings_line(replace(CONFIG, overview_brief=OVERVIEW_BRIEF_ON))
-    assert "chat_mode=legacy, overview_brief=on, llm_model=" in line
+    assert "chat_mode=legacy, overview_brief=on, citation_verifier=off, llm_model=" in line
 
 
 def test_grounded_mode_and_whole_records_are_reported_as_what_they_are() -> None:

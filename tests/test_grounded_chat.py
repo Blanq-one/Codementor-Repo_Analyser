@@ -176,13 +176,14 @@ def test_legacy_is_the_default_and_both_modes_are_known():
         ).chat_mode
         == LEGACY
     )
-    assert set(CHAT_MODES) == {LEGACY, GROUNDED}
+    # `agents` joined them deliberately; see tests/test_citation_verifier_setting.py.
+    assert set(CHAT_MODES) == {LEGACY, GROUNDED, "agents"}
 
 
 def test_an_unknown_chat_mode_is_rejected_by_name():
     with pytest.raises(ValueError) as raised:
-        validate_chat_mode("agents")
-    assert "agents" in str(raised.value)
+        validate_chat_mode("streaming")
+    assert "streaming" in str(raised.value)
     assert validate_chat_mode(" GROUNDED ") == GROUNDED
 
 

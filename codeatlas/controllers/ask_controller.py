@@ -20,6 +20,7 @@ from codeatlas.observability.timing import StageTimer, record_fact, run_timed, s
 from codeatlas.observability.tracker import tracker
 from codeatlas.schemas.ask import AskRequest, AskResponse
 from codeatlas.services.agents.orchestration import ANSWER_ERROR_PREFIX, AgentOrchestrator
+from codeatlas.services.agents.pipeline import AgentsPipeline, agents_mode, combine_facts, route, verifier_enabled
 from codeatlas.services.llm.provider import LlmProvider
 from codeatlas.services.memory.conversation import ConversationStore, Turn, format_history
 from codeatlas.services.qa.answer_service import AnswerService
@@ -185,6 +186,12 @@ async def ask_stream(
                 # ---- Repo mode, grounded: one search, one streamed model call ----
                 async for event in _run_grounded(
                     answers, llm_provider, request, history, timer, conversations, start, http_request, state_store
+                ):
+                    yield _sse(event)
+            elif agents_mode(http_request.app.state.config) and request.mode != "deep":
+                # ---- Repo mode, agents: a fixed route and one model call ----
+                async for event in _run_agents(
+                    orchestrator, llm_provider, request, history, timer, conversations, start, http_request, state_store
                 ):
                     yield _sse(event)
             else:
@@ -403,6 +410,140 @@ async def _run_grounded(
         "retrieval_note": context.note,
         "timings_ms": timer.as_dict(),
     }
+
+
+async def _run_agents(
+    orchestrator, llm_provider, request: AskRequest, history, timer, conversations, start, http_request, state_store
+):
+    """`agents` mode: memory, retrieval, analyst, mentor - one model call, each step reported.
+
+    See `codeatlas/services/agents/pipeline.py` for what each step does and why a step may be
+    skipped. What every other path guarantees still holds: the unknown-repo 404 happened before
+    the stream opened, the question cap is the schema's, the history is in the prompt and the
+    answer goes back into it, the fallback note reaches the done event, the early file list is
+    the list the answer cites, and a provider refusal becomes the same plain sentence.
+    """
+    loop = asyncio.get_event_loop()
+    config = http_request.app.state.config
+    pipeline = AgentsPipeline(orchestrator)
+    verify = verifier_enabled(config)
+    steps_planned = route(verify)
+    yield {**stage_event(STAGE_RETRIEVING, "Retrieving context..."), "route": steps_planned}
+
+    def ms_since(t0: float) -> float:
+        return (time.perf_counter() - t0) * 1000
+
+    # memory (and the rewrite, the one other model call a follow-up can cost)
+    t0 = time.perf_counter()
+    rewritten = await loop.run_in_executor(
+        None, run_timed, timer, lambda: _search_question(llm_provider, request.question, history)
+    )
+    search_question = rewritten or request.question
+    yield pipeline.memory_event(len(history), rewritten is not None, ms_since(t0))
+
+    brief = ""
+    if overview_enabled(config):
+        brief = await loop.run_in_executor(
+            None,
+            run_timed,
+            timer,
+            lambda: overview_brief_for(config, state_store, request.repo_id, search_question),
+        )
+
+    # retrieval: no summary call, so the file list can go out the moment the search is done
+    t0 = time.perf_counter()
+    retrieved = await loop.run_in_executor(
+        None, run_timed, timer, lambda: pipeline.retrieve(search_question, request.repo_id, brief)
+    )
+    yield retrieved_event(retrieved.snippets)
+    yield pipeline.retrieval_event(retrieved, ms_since(t0))
+
+    # analyst: facts only when it found something
+    t0 = time.perf_counter()
+    facts = await loop.run_in_executor(
+        None, run_timed, timer, lambda: pipeline.analyst(search_question, request.repo_id)
+    )
+    yield pipeline.analyst_event(facts, ms_since(t0))
+
+    # mentor: the one call, over exactly the snippets in `retrieved`
+    t0 = time.perf_counter()
+    facts_text = combine_facts(brief, facts)
+    history_text = format_history(history)
+    outcome = await loop.run_in_executor(
+        None,
+        run_timed,
+        timer,
+        lambda: pipeline.mentor(request.question, retrieved, request.repo_id, history_text, facts_text),
+    )
+    yield pipeline.mentor_event(outcome, retrieved, bool(facts_text), len(history), ms_since(t0))
+
+    # verifier: only when switched on; with it off no verification data of any kind is sent
+    report = None
+    if verify:
+        t0 = time.perf_counter()
+        state = state_store.get(request.repo_id)
+        root = getattr(state, "root_path", "") if state is not None else ""
+        report = await loop.run_in_executor(
+            None, run_timed, timer, lambda: pipeline.verify(outcome.answer, root, retrieved.snippets)
+        )
+        yield pipeline.verifier_event(report, ms_since(t0))
+
+    yield stage_event(STAGE_ANSWERING, "Streaming answer...")
+    answer = outcome.answer
+    chunk_size = 4  # words per chunk, as the default path does
+    words = answer.split(" ")
+    for i in range(0, len(words), chunk_size):
+        chunk = " ".join(words[i : i + chunk_size])
+        if i + chunk_size < len(words):
+            chunk += " "
+        timer.mark("first_token_sent")
+        yield {"type": "token", "content": chunk}
+        await asyncio.sleep(0.008)
+
+    agents_used = [
+        *(["memory"] if history else []),
+        "retrieval",
+        *(["analyst"] if facts is not None else []),
+        "mentor",
+        *(["verifier"] if report is not None else []),
+    ]
+    steps = [
+        f"Agents mode: {' -> '.join(steps_planned)} (a fixed route; no planner).",
+        f"Retrieved {len(retrieved.snippets)} code snippet(s), cited as {len(outcome.citations)} citation(s).",
+        "Analyst: structural facts found." if facts is not None else "Analyst: no structural answer for this question.",
+    ]
+    if history:
+        steps.append(f"Used {len(history)} earlier turn(s) of this conversation.")
+    if rewritten is not None:
+        steps.append(f"Searched with the follow-up rewritten as: {search_question}")
+    if brief:
+        steps.append(REASONING_STEP)
+    steps.append(f"Agents that ran: {' -> '.join(agents_used)}.")
+    if report is not None:
+        steps.append(f"Verifier: {report.detail()}.")
+
+    if request.session_id and not answer.startswith(ANSWER_ERROR_PREFIX):
+        conversations.add(request.session_id, request.repo_id, request.question, answer)
+    tracker.record_query(
+        repo_id=request.repo_id,
+        latency_ms=(time.perf_counter() - start) * 1000,
+        citation_count=len(outcome.citations),
+        agents_used=agents_used,
+    )
+    timer.log("ask_stream")
+    done = {
+        "type": "done",
+        "citations": outcome.citations,
+        "reasoning_steps": steps,
+        "agents_used": agents_used,
+        "retrieval_note": outcome.note,
+        "model_calls": outcome.calls + (1 if rewritten is not None else 0),
+        "route": steps_planned,
+        "timings_ms": timer.as_dict(),
+    }
+    if report is not None:
+        done["verification"] = report.as_dict()
+    yield done
 
 
 def _search_question(llm_provider, question: str, history: list[Turn]) -> str | None:

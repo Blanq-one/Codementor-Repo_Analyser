@@ -77,6 +77,19 @@ class RepoAnalystAgent(Agent):
             return NO_STATE
         return answer_from_graph(graph, question)
 
+    def structural_facts(self, question: str, repo_id: str) -> str | None:
+        """Facts for a structural question that found something, else None. **No model call.**
+
+        The pattern is checked first, so a question that cannot match never pays for building
+        the call graph.
+        """
+        if not matches_a_pattern(question):
+            return None
+        graph = self.graph_for(repo_id)
+        if graph is None:
+            return None
+        return structural_facts_from_graph(graph, question)
+
     def run(self, prompt: str, repo_id: str | None = None) -> str:
         if not repo_id:
             return "Error: repo_id is required for analysis."
@@ -98,18 +111,47 @@ def answer_from_graph(graph: CallGraph, question: str) -> str:
     if _CIRCULAR.search(question):
         return _circular(graph)
 
-    for pattern, handler in (
-        (_WHO_CALLS, _who_calls),
-        (_WHAT_CALLS, _what_calls),
-        (_WHERE_DEFINED, _where_defined),
-        (_WHO_IMPORTS, _who_imports),
-        (_WHAT_IMPORTS, _what_imports),
-    ):
+    for pattern, handler in _HANDLERS:
         match = pattern.search(question)
         if match:
             return handler(graph, match.group("name"))
 
     return _summary(graph)
+
+
+def matches_a_pattern(question: str) -> bool:
+    """Whether a structural question is being asked at all. Cheap: no graph is needed to know."""
+    return bool(_CIRCULAR.search(question)) or any(pattern.search(question) for pattern, _ in _HANDLERS)
+
+
+def structural_facts_from_graph(graph: CallGraph, question: str) -> str | None:
+    """Facts only when the question matched a pattern **and** the graph found something.
+
+    None for a question that matches no pattern (`answer_from_graph` would return its summary),
+    and None for a true negative - "Nothing in this repository calls X", "No definition of X" -
+    which is a statement about absence, not a fact the mentor can lean on. No model call.
+    """
+    if not matches_a_pattern(question):
+        return None
+    text = answer_from_graph(graph, question)
+    return None if _is_negative(text) else text
+
+
+# The opening words of every answer that reports that nothing was found. Kept beside the handlers
+# that write them; a test builds a real graph and asks each question shape both ways.
+_NEGATIVES = (
+    "No definition of ",
+    "Nothing in this repository calls ",
+    "Nothing in this repository imports ",
+    "No module named ",
+    "There are no circular imports",
+)
+_NEGATIVE_ENDS = (" calls nothing.", " imports nothing.")
+
+
+def _is_negative(text: str) -> bool:
+    stripped = text.strip()
+    return stripped.startswith(_NEGATIVES) or stripped.endswith(_NEGATIVE_ENDS)
 
 
 def _who_calls(graph: CallGraph, name: str) -> str:
@@ -199,6 +241,15 @@ def _summary(graph: CallGraph) -> str:
     ]
     rows += [f"{d.qualname} is called from {n} place(s)" for n, d in busiest if n]
     return _list("Repository structure:", rows)
+
+
+_HANDLERS = (
+    (_WHO_CALLS, _who_calls),
+    (_WHAT_CALLS, _what_calls),
+    (_WHERE_DEFINED, _where_defined),
+    (_WHO_IMPORTS, _who_imports),
+    (_WHAT_IMPORTS, _what_imports),
+)
 
 
 def _list(heading: str, rows: list[str]) -> str:

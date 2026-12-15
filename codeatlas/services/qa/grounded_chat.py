@@ -47,7 +47,8 @@ logger = logging.getLogger(__name__)
 
 LEGACY = "legacy"
 GROUNDED = "grounded"
-CHAT_MODES = (LEGACY, GROUNDED)
+AGENTS = "agents"
+CHAT_MODES = (LEGACY, GROUNDED, AGENTS)
 
 # The stage names a status event carries. The browser keys off these rather than off the
 # sentence beside them, which is prose and may be reworded without anything noticing.

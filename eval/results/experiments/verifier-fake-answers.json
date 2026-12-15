@@ -1,0 +1,143 @@
+{
+ "questions": 202,
+ "snippets": 1010,
+ "variant_notes": {
+  "correct: basename + range": {
+   "expect": "pass",
+   "what": "folder left off"
+  },
+  "correct: enclosing class named for its method": {
+   "expect": "pass",
+   "what": "the class line is above the cited range"
+  },
+  "correct: in backticks": {
+   "expect": "pass",
+   "what": "the whole citation in backticks"
+  },
+  "correct: path (lines a-b)": {
+   "expect": "pass",
+   "what": "the format the mentor's prompt asks for"
+  },
+  "correct: path, lines a-b": {
+   "expect": "pass",
+   "what": "comma form"
+  },
+  "correct: path:a-b": {
+   "expect": "pass",
+   "what": "colon form"
+  },
+  "correct: single line": {
+   "expect": "pass",
+   "what": "path (line a)"
+  },
+  "not a citation: bare file name": {
+   "expect": "ignored",
+   "what": "signer.py mentioned, no range, no folder"
+  },
+  "not a citation: inside a code fence": {
+   "expect": "ignored",
+   "what": "a citation shown as an example"
+  },
+  "wrong: file does not exist": {
+   "expect": "fail",
+   "what": "path replaced by one that is not in the repository"
+  },
+  "wrong: inverted range": {
+   "expect": "fail",
+   "what": "end before start"
+  },
+  "wrong: name from another file": {
+   "expect": "fail",
+   "what": "an identifier that is not in the cited lines"
+  },
+  "wrong: name of a different class": {
+   "expect": "fail",
+   "what": "a class in the same file whose body does not hold the range"
+  },
+  "wrong: range past end of file": {
+   "expect": "fail",
+   "what": "lines 1000+ past the last line"
+  },
+  "wrong: range shifted off the code": {
+   "expect": "fail",
+   "what": "same size, moved past the function"
+  }
+ },
+ "variants": {
+  "correct: basename + range": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "correct: enclosing class named for its method": {
+   "as_expected": 515,
+   "extracted": 515,
+   "n": 515
+  },
+  "correct: in backticks": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "correct: path (lines a-b)": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "correct: path, lines a-b": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "correct: path:a-b": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "correct: single line": {
+   "as_expected": 690,
+   "extracted": 690,
+   "n": 690
+  },
+  "not a citation: bare file name": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "not a citation: inside a code fence": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: file does not exist": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: inverted range": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: name from another file": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: name of a different class": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: range past end of file": {
+   "as_expected": 1010,
+   "extracted": 1010,
+   "n": 1010
+  },
+  "wrong: range shifted off the code": {
+   "as_expected": 139,
+   "extracted": 139,
+   "n": 139
+  }
+ }
+}

@@ -1,5 +1,6 @@
 import { responseError, serverFetch } from "./serverRequest";
 // The status event shape lives beside the code that renders it; see lib/streamStatus.ts.
+import type { AgentStep, Verification } from "./agentTrace";
 import type { StreamStatus } from "./streamStatus";
 
 export type { StreamStatus };
@@ -38,13 +39,17 @@ export async function askQuestionStream(
     callbacks: {
         onToken: (token: string) => void;
         onStatus: (status: StreamStatus) => void;
-        onAgent?: (agent: { name: string; detail: string }) => void;
+        onAgent?: (agent: AgentStep) => void;
         onDone: (data: {
             citations: string[];
             reasoning_steps: string[];
             agents_used?: string[];
             /** Set when keyword search stood in for semantic search; shown under the answer. */
             retrieval_note?: string;
+            /** The `agents` mode's model calls for this answer, when it reports them. */
+            model_calls?: number;
+            /** Present only when the server has the citation verifier switched on. */
+            verification?: Verification;
         }) => void;
         onError: (error: string) => void;
     },
@@ -89,7 +94,14 @@ export async function askQuestionStream(
                             });
                             break;
                         case "agent":
-                            callbacks.onAgent?.({ name: data.name, detail: data.detail });
+                            callbacks.onAgent?.({
+                                name: data.name,
+                                detail: data.detail,
+                                status: data.status,
+                                ms: data.ms,
+                                calls: data.calls,
+                                data: data.data,
+                            });
                             break;
                         case "done":
                             callbacks.onDone(data);

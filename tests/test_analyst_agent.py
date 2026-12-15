@@ -184,3 +184,106 @@ def test_the_graph_is_built_once_per_repository(tmp_path, graph) -> None:
     first = agent.graph_for("repo")
     second = agent.graph_for("repo")
     assert first is second
+
+
+# ---------- structural_facts: a real answer, or None ----------
+
+from codeatlas.services.agents.orchestration import AgentOrchestrator  # noqa: E402
+from codeatlas.services.agents.repo_analyst_agent import (  # noqa: E402
+    matches_a_pattern,
+    structural_facts_from_graph,
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "who calls helper?",
+        "what does Engine.run call?",
+        "where is Engine defined?",
+        "who imports mypkg.util?",
+        "what does mypkg.core import?",
+    ],
+)
+def test_a_found_structural_answer_is_returned_unchanged(graph, question) -> None:
+    assert structural_facts_from_graph(graph, question) == answer_from_graph(graph, question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "who calls nonexistent_thing?",  # No definition of ...
+        "who calls make?",  # defined, nothing calls it
+        "what does helper call?",  # calls nothing
+        "where is Missing defined?",
+        "who imports mypkg.nothing_here?",
+        "what does nowhere import?",
+        "are there circular imports?",  # none
+    ],
+)
+def test_a_true_negative_is_none(graph, question) -> None:
+    assert answer_from_graph(graph, question)  # the old function still says it in words
+    assert structural_facts_from_graph(graph, question) is None
+
+
+def test_an_unmatched_question_is_none_not_the_summary(graph) -> None:
+    assert structural_facts_from_graph(graph, "tell me about this project") is None
+    assert answer_from_graph(graph, "tell me about this project").startswith("Repository structure:")
+
+
+def test_found_circular_imports_are_returned(tmp_path) -> None:
+    for name, text in {"p/__init__.py": "", "p/a.py": "from .b import x\n", "p/b.py": "from .a import y\n"}.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    assert "p.a" in structural_facts_from_graph(CallGraph.build(tmp_path), "any import cycles?")
+
+
+def test_the_pattern_check_needs_no_graph() -> None:
+    assert matches_a_pattern("Who calls foo?") and matches_a_pattern("circular imports?")
+    assert not matches_a_pattern("how does signing work?")
+
+
+def test_the_agent_builds_no_graph_for_a_question_that_cannot_match(tmp_path) -> None:
+    agent = RepoAnalystAgent(state_store=StubStore(str(tmp_path)), llm=None)
+    assert agent.structural_facts("how does signing work?", "r") is None
+    assert agent._graphs == {}
+
+
+def test_the_agent_returns_facts_and_makes_no_model_call(tmp_path, graph) -> None:
+    model = SpyModel()
+    agent = RepoAnalystAgent(state_store=StubStore(str(tmp_path)), llm=model)
+    assert "mypkg.core.Engine.run" in agent.structural_facts("who calls helper?", "r")
+    assert agent.structural_facts("who calls missing_name?", "r") is None
+    assert model.state.prompts == []
+
+
+def test_an_unknown_repository_is_none(tmp_path) -> None:
+    agent = RepoAnalystAgent(state_store=StubStore(None), llm=None)
+    assert agent.structural_facts("who calls helper?", "r") is None
+
+
+class _Plain:
+    def run(self, prompt, repo_id=None):
+        return "x"
+
+
+def _orchestrator(analyst) -> AgentOrchestrator:
+    return AgentOrchestrator(
+        planner=_Plain(), retrieval_agent=_Plain(), analyst_agent=analyst, mentor_agent=_Plain(), memory_agent=_Plain()
+    )
+
+
+def test_the_orchestrator_passes_the_facts_through(tmp_path, graph) -> None:
+    analyst = RepoAnalystAgent(state_store=StubStore(str(tmp_path)), llm=None)
+    assert "Engine.run" in _orchestrator(analyst).analyst_facts("who calls helper?", "r")
+
+
+def test_an_analyst_without_structural_facts_or_that_fails_gives_none() -> None:
+    assert _orchestrator(_Plain()).analyst_facts("who calls x?", "r") is None
+
+    class Broken:
+        def structural_facts(self, question, repo_id):
+            raise RuntimeError("boom")
+
+    assert _orchestrator(Broken()).analyst_facts("who calls x?", "r") is None

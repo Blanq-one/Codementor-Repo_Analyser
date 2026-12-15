@@ -14,11 +14,17 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { openFilePreview, parseCitation } from "@/lib/citations";
-
-interface AgentStep {
-    name: string;
-    detail: string;
-}
+import {
+    isSkipped,
+    reasonText,
+    severity,
+    stepMeta,
+    totalCallsLine,
+    verificationBadge,
+    verificationSummary,
+    type AgentStep,
+    type Verification,
+} from "@/lib/agentTrace";
 
 interface MessageBubbleProps {
     role: "user" | "planner" | "analyst" | "mentor" | "memory";
@@ -27,6 +33,10 @@ interface MessageBubbleProps {
     citations?: string[];
     /** One entry per agent that ran, in order, as deep mode reported it. */
     agentSteps?: AgentStep[];
+    /** Model calls for this answer, as the `agents` mode reports them. */
+    modelCalls?: number;
+    /** The citation verifier's report on the answer's own citations; absent when it is off. */
+    verification?: Verification;
     /**
      * One sentence, set when keyword search stood in for semantic search. It is shown rather
      * than hidden in a dropdown: an answer built from the weaker search should say so where
@@ -72,7 +82,7 @@ const Collapsible = ({ title, icon: Icon, children, defaultOpen = false, preview
     );
 };
 
-export default function MessageBubble({ role, content, reasoningSteps, citations, agentSteps, retrievalNote }: MessageBubbleProps) {
+export default function MessageBubble({ role, content, reasoningSteps, citations, agentSteps, retrievalNote, modelCalls, verification }: MessageBubbleProps) {
     const isUser = role === "user";
 
     // Deduplicate citations and clean them up
@@ -106,13 +116,18 @@ export default function MessageBubble({ role, content, reasoningSteps, citations
                     >
                         <ol className="space-y-1.5 font-mono text-muted/80 leading-relaxed">
                             {agentSteps.map((step, i) => (
-                                <li key={i} className="flex gap-2">
+                                <li key={i} className={cn("flex flex-wrap gap-x-2", isSkipped(step) && "opacity-50")}>
                                     <span className="text-accent/50">[{i + 1}]</span>
                                     <span className="text-accent/80">{step.name}</span>
+                                    {isSkipped(step) && <span className="text-muted/60">(skipped)</span>}
                                     <span className="text-muted/60">— {step.detail}</span>
+                                    {stepMeta(step) && <span className="text-muted/40">{stepMeta(step)}</span>}
                                 </li>
                             ))}
                         </ol>
+                        {totalCallsLine(modelCalls) && (
+                            <p className="mt-2 text-muted/60">{totalCallsLine(modelCalls)}</p>
+                        )}
                     </Collapsible>
                 )}
 
@@ -209,6 +224,47 @@ export default function MessageBubble({ role, content, reasoningSteps, citations
                                             {cite}
                                         </div>
                                     </button>
+                                );
+                            })}
+                        </div>
+                    </Collapsible>
+                )}
+
+                {/* The checker's report on the citations written into the answer. Nothing is
+                    rewritten: a hard failure is struck out and not clickable, a soft one is a warning. */}
+                {!isUser && verification && (
+                    <Collapsible title="Verification" icon={Info} preview={verificationBadge(verification)}>
+                        <p className="mb-2 text-muted/70">{verificationSummary(verification)}</p>
+                        <div className="grid gap-2">
+                            {verification.items.map((item, i) => {
+                                const level = severity(item);
+                                const { path, startLine, endLine } = parseCitation(item.citation);
+                                const label = level === "ok" ? "✓" : level === "soft" ? "!" : "✗";
+                                return (
+                                    <div key={i} className="flex items-start gap-2 p-2 rounded border border-border/30">
+                                        <span className={cn("mono", level === "ok" ? "text-accent/70" : level === "soft" ? "text-yellow-400/80" : "text-red-400/80")}>
+                                            {label}
+                                        </span>
+                                        <div className="flex-1 min-w-0">
+                                            {level === "hard" ? (
+                                                <span className="mono text-[11px] text-muted/60 line-through break-all">{item.citation}</span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openFilePreview({ path, startLine, endLine })}
+                                                    className="mono text-[11px] text-muted hover:text-foreground/80 break-all text-left cursor-pointer"
+                                                >
+                                                    {item.citation}
+                                                </button>
+                                            )}
+                                            {item.reasons.map((reason, j) => (
+                                                <p key={j} className="text-[11px] text-muted/60">{reasonText(reason)}</p>
+                                            ))}
+                                            {item.ok && !item.in_prompt && (
+                                                <p className="text-[11px] text-muted/60">not one of the snippets the model was shown</p>
+                                            )}
+                                        </div>
+                                    </div>
                                 );
                             })}
                         </div>
