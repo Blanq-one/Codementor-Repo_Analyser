@@ -358,7 +358,7 @@ def load_config() -> AppConfig:
         llm_max_tokens=int(os.getenv("CODEATLAS_LLM_MAX_TOKENS", str(DEFAULT_LLM_MAX_TOKENS))),
         llm_reasoning_effort=_optional_reasoning_effort("CODEATLAS_REASONING_EFFORT"),
         api_key=os.getenv("CODEATLAS_API_KEY"),
-        auth_enabled=os.getenv("CODEATLAS_AUTH_ENABLED", "true").lower() == "true",
+        auth_enabled=_true_or_false("CODEATLAS_AUTH_ENABLED", True),
         clone_timeout_seconds=int(os.getenv("CODEATLAS_CLONE_TIMEOUT_SECONDS", "60")),
         index_timeout_seconds=int(os.getenv("CODEATLAS_INDEX_TIMEOUT_SECONDS", "120")),
         max_repo_mb=max_repo_mb,
@@ -371,7 +371,7 @@ def load_config() -> AppConfig:
         llm_per_client_per_minute=int(os.getenv("CODEATLAS_LLM_PER_CLIENT_PER_MINUTE", "60")),
         llm_global_per_minute=int(os.getenv("CODEATLAS_LLM_GLOBAL_PER_MINUTE", "300")),
         rate_limit_max_clients=int(os.getenv("CODEATLAS_RATE_LIMIT_MAX_CLIENTS", "10000")),
-        index_cache_enabled=os.getenv("CODEATLAS_INDEX_CACHE", "true").lower() == "true",
+        index_cache_enabled=_true_or_false("CODEATLAS_INDEX_CACHE", True),
         chat_history_turns=int(os.getenv("CODEATLAS_CHAT_HISTORY_TURNS", "4")),
         chat_history_tokens=int(os.getenv("CODEATLAS_CHAT_HISTORY_TOKENS", "1500")),
         chat_session_ttl_seconds=int(os.getenv("CODEATLAS_CHAT_SESSION_TTL_SECONDS", "1800")),
@@ -465,6 +465,23 @@ def _flag(name: str, default: bool) -> bool:
     if value in FALSE_WORDS:
         return False
     raise ValueError(f"{name} must be one of {', '.join((*TRUE_WORDS, *FALSE_WORDS))}, not {raw!r}")
+
+
+def _true_or_false(name: str, default: bool) -> bool:
+    """A setting that accepts exactly "true" or "false", ignoring case and surrounding spaces.
+
+    Unset or blank is `default`. Anything else stops the app at startup: these two settings used
+    to read `== "true"`, so a typo such as "ture" silently turned authentication off.
+    """
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    value = raw.strip().lower()
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    raise ValueError(f"{name} must be true or false, not {raw!r}")
 
 
 def _optional_flag(name: str) -> bool | None:

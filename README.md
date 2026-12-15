@@ -12,6 +12,8 @@ https://codemento-ai.vercel.app/
 
 The hosted demo runs with the `cloudflare` embedding provider, so retrieval there is semantic. This is the maintainer's deployment setting: it is not recorded in this repository, which only contains the provider and a proposal for its settings (`docs/RESULTS.md`, "Proposal: Render settings for the semantic provider"). When that provider's daily allowance is used up, or a repository is over its document cap, questions are answered from the keyword (hash) index and the visitor is shown a note.
 
+The demo runs on a free tier, so the first request after an idle period can be slow, and a restart clears the stored indexes: if the session-expired message appears, index the repository again.
+
 ## How it works
 
 ```mermaid
@@ -33,9 +35,9 @@ flowchart LR
 - **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files).
 - **Retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
 - **Answering** has three paths, chosen by `CODEATLAS_CHAT_MODE` and the request's `mode`:
-  - `legacy` (the code default): the agent pipeline that the recorded measurements describe. It makes several model calls before the first word is sent, so the answer is not token-streamed. The server does send status events while it works.
+  - `legacy` (the code default): the path that the recorded measurements describe. One keyword/vector search with no model call, then one model call; a follow-up that leans on earlier turns costs one extra call to rewrite the question first. The server sends a status event and the retrieved file list before the model is asked, and types the finished answer out in four-word chunks, so it is not token-streamed from the model.
   - `grounded` (opt-in): one search and one model call whose tokens are streamed to the browser.
-  - `deep` (per request): the five-agent LangGraph pipeline (planner, retrieval, analyst, mentor, memory), with each step sent as it finishes.
+  - `deep` (per request): a LangGraph pipeline in which a planner model call chooses up to six steps from retrieval, analyst, mentor and memory (falling back to retrieval then mentor), with each step sent as it finishes.
 - **Structural analysis**: a deterministic call graph built from Tree-sitter, used by the analyst agent in deep mode.
 
 ## Features and their scope
@@ -45,10 +47,10 @@ flowchart LR
 | Ask about a repository, with citations that open the cited lines | Answers are only as good as the retrieved snippets; see Limitations |
 | Retrieval over files and functions | Default embedder is `hash`, a hashed bag of words, **not semantic**. Semantic search needs an opt-in provider (`cloudflare`, `fastembed`, `sentence`) and is not available for every repository: `cloudflare` has a per-repository document cap (default 600) and a daily allowance |
 | Call graph and "who calls / who imports / where is it defined" | **Python files only**; other languages in a repository are ignored by the call graph. Calls on values whose type is unknown are not resolved |
-| Deep analysis (five agents) | Opt-in per request. The default mode does not use it |
-| Chat memory for follow-ups | Kept in server memory, per browser chat and repository; lost on restart |
+| Deep analysis (planner plus up to four agents) | Opt-in per request. The default mode does not use it |
+| Chat memory for follow-ups | Kept in server memory, per browser chat and repository, for at most 4 turns, expiring after 30 minutes idle; lost on restart |
 | Index cache | Reuses an index when the same URL is indexed again at the same commit |
-| Admin endpoints (`/explain`, `/search`, `/generate-code`, `POST /dependencies`, `/metrics`, `/docs`) | Need an `X-API-Key` header equal to `CODEATLAS_API_KEY`; the endpoints the website uses do not |
+| Admin endpoints (`/explain`, `/search`, `/generate-code`, `POST /dependencies`, `/metrics`, and the API docs routes `/docs`, `/redoc`, `/openapi.json`) | Need an `X-API-Key` header equal to `CODEATLAS_API_KEY`; the endpoints the website uses do not |
 | Prometheus metrics and Grafana dashboards | Local stack in `docker-compose.monitoring.yml`; the retrieval gauges come from committed eval files, not live traffic ([docs/MONITORING.md](docs/MONITORING.md)) |
 | Overview brief | **Off by default in code** (`CODEATLAS_OVERVIEW_BRIEF=off`). See below |
 
@@ -62,7 +64,7 @@ For questions about a repository as a whole ("what does this project do?"), the 
 
 ### Retrieval
 
-Questions: 20 per set, over two Python repositories, itsdangerous (`672971d66a2e`) and flask (`d73fa1cdcbd8`). A hit is a retrieved record from one of the question's expected files. Both sets were written after the configurations were chosen and were each scored once. They disagree with one another, so no trend should be read from the gap between them.
+Questions: 20 per set, over two Python repositories, itsdangerous (`672971d66a2e`) and flask (`d73fa1cdcbd8`). A hit is a retrieved record from one of the question's expected files. Both sets were scored only after the configurations had been chosen from the development questions alone (`2256e9f`). holdout2 was written about 30 minutes before that choice but not scored until after it, and it was reused in later checks, so it is not a single-use set; holdout3 was written after the choice, and each candidate was scored on it once. They disagree with one another, so no trend should be read from the gap between them.
 
 | Set | Metric | `hash` (default; structured records, BM25 on) | `cloudflare` (opt-in; whole records, no fusion) |
 |---|---|---|---|
@@ -71,7 +73,7 @@ Questions: 20 per set, over two Python repositories, itsdangerous (`672971d66a2e
 | holdout3 (20 questions) | MRR@10 | 0.6900 | 0.8042 |
 | holdout3 (20 questions) | hit@5 | 0.80 | 0.95 |
 
-The embedder is `hash` (a hashed bag of words, 384 dimensions) in the left column and Cloudflare Workers AI `@cf/baai/bge-small-en-v1.5` in the right. The original held-out split is not shown because it was reused across many runs. With 20 questions, one question is 0.05 of a hit rate.
+The embedder is `hash` (a hashed bag of words, 384 dimensions) in the left column and Cloudflare Workers AI `@cf/baai/bge-small-en-v1.5` in the right. The original held-out split is not shown because it was reused across many runs. The two columns are not an embedder-only comparison: they also differ in record format (structured against whole), BM25 fusion (on against off) and embed clipping (none against 2,000 characters). With 20 questions, one question is 0.05 of a hit rate.
 
 ### Structural analysis
 
@@ -84,13 +86,15 @@ The call graph's answers to 49 structural questions (24 itsdangerous, 25 flask) 
 
 ## Run it locally
 
-Requirements: Python 3.11, `git`, and for the frontend Node 20 (the version CI uses).
+Requirements: Python 3.11 (what the Dockerfile and CI use), `git`, and for the frontend Node 20 (the version CI uses).
 
 ### Backend
 
 ```bash
 git clone https://github.com/shruti25838/CodeMentor-AI.git
 cd CodeMentor-AI
+python3.11 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 # edit .env: the default LLM provider is groq, so set GROQ_API_KEY
@@ -140,7 +144,7 @@ Commands in this section were checked against the files they use (requirements, 
 
 ## Configuration
 
-Copy [.env.example](.env.example); every setting is documented there and a malformed value stops the app at startup. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
+Copy [.env.example](.env.example); every setting is documented there and a malformed numeric, true/false or retrieval setting stops the app at startup (`CODEATLAS_AUTH_ENABLED` and `CODEATLAS_INDEX_CACHE` accept only `true` or `false`). An unrecognised `CODEATLAS_LLM_PROVIDER` does not stop the app. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
 
 | Setting | Default | Purpose |
 |---|---|---|
@@ -170,12 +174,12 @@ TESTING=true pytest tests/
 cd codementor-ui && npm run lint && npm run build
 ```
 
-Workflows in `.github/workflows/`, which run on pushes and pull requests to `main`, only when files they cover change:
+Workflows in `.github/workflows/`: backend, frontend and retrieval-eval run on pushes and pull requests to `main`, only when files they cover change; `mirror.yml` runs on every push to every branch, and on branch or tag creation and deletion:
 
 - [backend-ci.yml](.github/workflows/backend-ci.yml): ruff lint and format check, pytest, a Docker build, and an informational structural eval that never blocks a merge.
 - [frontend-ci.yml](.github/workflows/frontend-ci.yml): `npm ci`, lint and build. It does not run `npm test`.
 - [retrieval-eval.yml](.github/workflows/retrieval-eval.yml): fails if MRR@10 or recall@20 on the two 20-question sets (`--split all`) drops below the values recorded in `docs/RESULTS.md`, per repository. It uses no model key and is a required check only if branch protection says so.
-- [mirror.yml](.github/workflows/mirror.yml): mirrors every push to a second repository.
+- [mirror.yml](.github/workflows/mirror.yml): mirrors every push, branch and tag to a second repository.
 
 The unit tests use fake providers; a guard test fails if one reaches a real provider. Answer quality is not covered by them, only by the weak string tests described above.
 
@@ -204,7 +208,7 @@ requirements.txt, requirements-fastembed.txt (optional)
 - The default answering path is not token-streamed.
 - Chat history lives in server memory and is lost on restart.
 - The overview brief is off by default, and its effect on answers is untested.
-- Deep mode's five-agent pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
+- Deep mode's planner-driven pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
 
 ## License
 

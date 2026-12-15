@@ -681,7 +681,8 @@ test("the headline repeats that these are recorded results, not live accuracy", 
 });
 
 test("the headline says why these two sets and not the reused one", () => {
-    assert.match(headlineView(SUMMARY)!.splitsNote, /scored once each/);
+    assert.match(headlineView(SUMMARY)!.splitsNote, /scored once on each of them/);
+    assert.match(headlineView(SUMMARY)!.splitsNote, /holdout2 was written before that choice/);
     assert.match(headlineView(SUMMARY)!.splitsNote, /reused/);
 });
 

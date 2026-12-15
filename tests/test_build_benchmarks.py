@@ -572,7 +572,8 @@ def test_the_headline_shows_the_two_sets_that_were_scored_once(committed):
     for row in headline["retrieval"]:
         assert "held_out" not in row and "dev" not in row
         assert set(row["holdout2"]) == {"questions", "mrr@10", "hit@5"}
-    assert "scored once each" in headline["splits_note"]
+    assert "scored once on each of them" in headline["splits_note"]
+    assert "holdout2 was written before that choice" in headline["splits_note"]
     assert "reused" in headline["splits_note"]
 
 
