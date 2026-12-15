@@ -4,11 +4,7 @@ import React, { useState, useRef, useEffect, useCallback, useSyncExternalStore }
 import { Send, Terminal, Loader2, Lightbulb, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import MessageBubble from "./MessageBubble";
-
-interface AgentStep {
-    name: string;
-    detail: string;
-}
+import type { AgentStep, Verification } from "@/lib/agentTrace";
 
 interface Message {
     role: "user" | "planner" | "analyst" | "mentor" | "memory";
@@ -18,6 +14,10 @@ interface Message {
     /** Set when keyword search answered instead of semantic search. */
     retrievalNote?: string;
     agentSteps?: AgentStep[];
+    /** The `agents` mode's model calls for this answer, when the server reported them. */
+    modelCalls?: number;
+    /** The citation verifier's report; present only when the server has it switched on. */
+    verification?: Verification;
 }
 
 import { askQuestionStream, type AskMode } from "@/lib/api";
@@ -185,6 +185,8 @@ export default function ChatWindow() {
                                 citations: data.citations || [],
                                 reasoningSteps: data.reasoning_steps || [],
                                 retrievalNote: data.retrieval_note || "",
+                                modelCalls: data.model_calls,
+                                verification: data.verification,
                             };
                         }
                         return updated;
@@ -296,6 +298,8 @@ export default function ChatWindow() {
                         citations={msg.citations}
                         retrievalNote={msg.retrievalNote}
                         agentSteps={msg.agentSteps}
+                        modelCalls={msg.modelCalls}
+                        verification={msg.verification}
                     />
                 ))}
 
