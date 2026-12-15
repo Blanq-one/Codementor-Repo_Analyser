@@ -3390,3 +3390,25 @@ Every number or claim here comes from a command that can be re-run.
   **The incumbent was run again on this machine** (Linux, WSL2) for the off columns: dev once, held-out twice (once for the means, once for the per-question rows, with identical output). Core coverage and noise match the recorded figures exactly. Characters do not: they are about 50 per question lower than the figures recorded on Windows (flask dev 4,712 here, 4,762 there), consistent with CRLF line endings in the Windows checkouts. Off and on characters above both come from this machine. The incumbent is fixed, so re-running it selects nothing; held-out was scored with the brief exactly once.
   **Eight questions per split**, and every overview question is accepted by the detector, so all 16 get the brief. One question moving one file is 0.125 of a mean.
   **Timing is three runs on one machine**, on checkouts of 15 and 83 files; the 5,000-file synthetic tree (bdb7cc1) took 1.1 to 2.3 s, and a large repository's first overview question would pay that inside the request
+
+### Fix: the README says only what the repository can show
+- Value: README.md rewritten; every number in it comes from `eval/benchmarks.json`, shown with its split, question count, repositories and embedder. **Removed or corrected:**
+  1. "it's actually right" / "doesn't just sound right": removed. Answer quality is checked only by weak string tests.
+  2. The story that a semantic-only pipeline failed on structural questions and was re-architected: removed. No committed file records it.
+  3. "Failing cases became permanent regression coverage": removed. No committed test or entry shows it.
+  4. "tests/ includes an evaluation set": corrected. The question sets are in `eval/questions/`; `tests/` holds unit and route tests.
+  5. "Evals gate changes ... CI runs the suite on every push": corrected. Workflows run on pushes and pull requests to `main`, only for the paths they list; `retrieval-eval.yml` gates MRR@10 and recall@20, the structural eval is informational, and the frontend workflow does not run `npm test`.
+  6. "Five agents handle a question end to end": corrected. The five-agent pipeline is deep mode only; the default chat mode is `legacy`, `grounded` is opt-in.
+  7. Structural analysis described as general: corrected. The call graph is Python only.
+  8. "sentence-transformer / OpenAI embeddings": corrected. Providers are `hash` (default), `sentence`, `fastembed`, `cloudflare`; there is no OpenAI embedder.
+  9. "LLM: OpenAI" and the env table's `openai` / `gpt-4o-mini` examples: corrected. The code default is `groq` with `openai/gpt-oss-20b`.
+  10. "no manual setup steps" and the Docker quick start: corrected. Neither compose file passes a model key, both set `CODEATLAS_LLM_PROVIDER=openai`, and the monitoring compose needs `CODEATLAS_API_KEY`.
+  11. "retrieval latency ... visible in production": removed; the metrics exist, the production claim has no evidence in the repository.
+  12. "Deployment: Render (backend), Vercel (frontend)" in the stack table: removed. No deployment config is committed; Render appears only in this file.
+  13. Repository layout: corrected. Added `eval/`, `docs/`, `scripts/`, `requirements-fastembed.txt`; `tests/` no longer called the eval set.
+  Added: live demo link (confirmed by the maintainer), the demo's cloudflare embeddings (the maintainer's statement; the deployment settings are not in the repository), frontend commands, the overview brief as off by default, limitations, a one-line mention of `mirror.yml`, and a statement that there is no license.
+- Command: link check, each relative link in README.md tested with `[ -e path ]`; numbers compared with `eval/benchmarks.json` through `.venv/bin/python`. No server, model or network
+- Dataset/repo: none (documentation); results cited are from `eval/benchmarks.json`: holdout2 and holdout3, 20 questions each, itsdangerous `672971d66a2e` and flask `d73fa1cdcbd8`; structural 49 questions
+- Date: 2026-12-14
+- Commit: 3338b28
+- Notes: commands in the README were checked against the files they use, not run. Not run: `docker compose up --build`, the monitoring compose, `npm ci`, `npm run dev`, `npm test`, `pip install`. The README carries no test count and no latency figure.
