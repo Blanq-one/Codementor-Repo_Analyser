@@ -66,6 +66,12 @@ OVERVIEW_BRIEF_OFF = "off"
 OVERVIEW_BRIEF_ON = "on"
 OVERVIEW_BRIEF_MODES = (OVERVIEW_BRIEF_OFF, OVERVIEW_BRIEF_ON)
 
+# CODEATLAS_CITATION_VERIFIER: whether the `agents` chat mode checks the citations in each answer
+# against the repository (codeatlas/services/agents/verifier_agent.py). Exactly two words.
+CITATION_VERIFIER_OFF = "off"
+CITATION_VERIFIER_ON = "on"
+CITATION_VERIFIER_MODES = (CITATION_VERIFIER_OFF, CITATION_VERIFIER_ON)
+
 
 CLOUDFLARE_ACCOUNT_ID_ENV = "CLOUDFLARE_ACCOUNT_ID"
 CLOUDFLARE_API_TOKEN_ENV = "CLOUDFLARE_API_TOKEN"
@@ -198,10 +204,15 @@ class AppConfig:
     cloudflare_bm25_enabled: bool | None = False
     # How a repository question is answered. "legacy" is the agent pipeline every recorded
     # measurement describes and stays the default. "grounded" is one search and one streamed
-    # model call over the snippets it found. Deep mode is unaffected either way.
+    # model call over the snippets it found. "agents" is a router, retrieval, the analyst's facts
+    # when it has them, memory when there is history, and one mentor call. Deep mode is
+    # unaffected by all three.
     chat_mode: str = LEGACY
     # "off" or "on"; see OVERVIEW_BRIEF_MODES and codeatlas/services/qa/overview_context.py.
     overview_brief: str = OVERVIEW_BRIEF_OFF
+    # "off" or "on". Only the "agents" chat mode reads it; with it off that mode sends no
+    # verification data at all.
+    citation_verifier: str = CITATION_VERIFIER_OFF
     # Settings below apply only when embedding_provider == "fastembed". That provider runs a real
     # transformer on CPU, which is far slower per document than the hash embedder, so it indexes one
     # document at a time, embeds only the first 3,000 characters of each, and gets its own time
@@ -337,6 +348,29 @@ def _overview_brief(name: str) -> str:
     return validate_overview_brief(raw)
 
 
+def unknown_citation_verifier_message(value: str) -> str:
+    return (
+        f"Unknown citation verifier setting {value!r}. Set CODEATLAS_CITATION_VERIFIER to one of: "
+        f"{', '.join(CITATION_VERIFIER_MODES)}, or leave it unset for {CITATION_VERIFIER_OFF}."
+    )
+
+
+def validate_citation_verifier(value: str) -> str:
+    """The setting, normalized to "off" or "on"; anything else raises ValueError so the app does not start."""
+    normalized = value.strip().lower()
+    if normalized not in CITATION_VERIFIER_MODES:
+        raise ValueError(unknown_citation_verifier_message(value))
+    return normalized
+
+
+def _citation_verifier(name: str) -> str:
+    """The citation verifier setting; unset or blank is the default, "off"."""
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return CITATION_VERIFIER_OFF
+    return validate_citation_verifier(raw)
+
+
 def validate_embedding_provider(provider: str) -> str:
     """The provider name, normalized; a name that is not a known provider raises ValueError."""
     normalized = provider.strip().lower()
@@ -415,6 +449,7 @@ def load_config() -> AppConfig:
         cloudflare_bm25_enabled=_pinned_off("CODEATLAS_CLOUDFLARE_BM25"),
         chat_mode=validate_chat_mode(os.getenv("CODEATLAS_CHAT_MODE", LEGACY)),
         overview_brief=_overview_brief("CODEATLAS_OVERVIEW_BRIEF"),
+        citation_verifier=_citation_verifier("CODEATLAS_CITATION_VERIFIER"),
         fastembed_model=os.getenv("CODEATLAS_FASTEMBED_MODEL", DEFAULT_FASTEMBED_MODEL),
         fastembed_batch_size=int(os.getenv("CODEATLAS_FASTEMBED_BATCH_SIZE", str(DEFAULT_FASTEMBED_BATCH_SIZE))),
         fastembed_max_chars=int(os.getenv("CODEATLAS_FASTEMBED_MAX_CHARS", "3000")),

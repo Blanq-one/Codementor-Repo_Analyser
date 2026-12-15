@@ -34,7 +34,7 @@ flowchart LR
 
 - **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files).
 - **Retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
-- **Answering** has three paths, chosen by `CODEATLAS_CHAT_MODE` and the request's `mode`:
+- **Answering** has three paths, chosen by `CODEATLAS_CHAT_MODE` and the request's `mode` (a fourth, `agents`, is opt-in and described in `.env.example`):
   - `legacy` (the code default): the path that the recorded measurements describe. One keyword/vector search with no model call, then one model call; a follow-up that leans on earlier turns costs one extra call to rewrite the question first. The server sends a status event and the retrieved file list before the model is asked, and types the finished answer out in four-word chunks, so it is not token-streamed from the model.
   - `grounded` (opt-in): one search and one model call whose tokens are streamed to the browser.
   - `deep` (per request): a LangGraph pipeline in which a planner model call chooses up to six steps from retrieval, analyst, mentor and memory (falling back to retrieval then mentor), with each step sent as it finishes.
@@ -153,7 +153,7 @@ Copy [.env.example](.env.example); every setting is documented there and a malfo
 | `GROQ_API_KEY` / `OPENAI_API_KEY` | unset | Keys; put them in `.env`, never in the repository |
 | `CODEATLAS_EMBEDDING_PROVIDER` | `hash` | `hash`, `sentence`, `fastembed` or `cloudflare` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | unset | Only for the `cloudflare` provider |
-| `CODEATLAS_CHAT_MODE` | `legacy` | `legacy` or `grounded` |
+| `CODEATLAS_CHAT_MODE` | `legacy` | `legacy`, `grounded` or `agents` |
 | `CODEATLAS_OVERVIEW_BRIEF` | `off` | `on` or `off` |
 | `CODEATLAS_AUTH_ENABLED` | `true` | Admin endpoints need `CODEATLAS_API_KEY` |
 | `CODEATLAS_API_KEY` | unset | Value of the `X-API-Key` header for admin endpoints |

@@ -188,7 +188,7 @@ def test_every_agent_in_a_plan_is_counted_once_per_run() -> None:
 
 
 def test_the_label_sets_are_closed() -> None:
-    assert set(AGENTS) == {"planner", "retrieval", "analyst", "mentor", "memory"}
+    assert set(AGENTS) == {"planner", "retrieval", "analyst", "mentor", "memory", "verifier"}
     assert UNATTRIBUTED not in AGENTS
     assert len(REASONS) == 5
 

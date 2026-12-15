@@ -324,7 +324,7 @@ def test_a_valid_chat_mode_is_taken(monkeypatch, value, expected) -> None:
     assert load_config().chat_mode == expected
 
 
-@pytest.mark.parametrize("value", ["agents", "fast", "deep", "streaming"])
+@pytest.mark.parametrize("value", ["agent", "fast", "deep", "streaming"])
 def test_an_unknown_chat_mode_stops_the_app(monkeypatch, value) -> None:
     monkeypatch.setenv("CODEATLAS_CHAT_MODE", value)
     with pytest.raises(ValueError) as raised:

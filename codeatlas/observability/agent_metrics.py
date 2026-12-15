@@ -21,7 +21,7 @@ from codeatlas.observability import token_ledger
 from codeatlas.observability.timing import record_count
 
 # The only agent names that may appear as a label.
-AGENTS = ("planner", "retrieval", "analyst", "mentor", "memory")
+AGENTS = ("planner", "retrieval", "analyst", "mentor", "memory", "verifier")
 UNATTRIBUTED = "none"
 
 # The only failure reasons that may appear as a label.
