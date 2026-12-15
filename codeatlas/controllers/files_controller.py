@@ -11,7 +11,10 @@ from codeatlas.schemas.files import (
     ListFilesRequest,
     ListFilesResponse,
 )
+from codeatlas.security.paths import _safe_join  # re-exported: older imports of it from here still work
 from codeatlas.services.state.repo_state_store import RepoStateStore
+
+__all__ = ["_safe_join", "get_file_content", "list_files", "router"]
 
 router = APIRouter(prefix="/files", tags=["repository"])
 
@@ -88,26 +91,6 @@ _EXT_TO_LANG = {
     "sh": "bash",
     "bat": "batch",
 }
-
-
-def _safe_join(root: Path, relative: str) -> Path | None:
-    """Resolve `relative` under `root`, or None if it escapes `root`.
-
-    Rejects absolute paths (which would otherwise replace `root` entirely
-    when joined via `/`), `..` traversal, and symlinks that resolve outside
-    `root` — `.resolve()` follows symlinks, so the containment check below
-    catches those too.
-    """
-    if not relative or Path(relative).is_absolute():
-        return None
-    try:
-        root_resolved = root.resolve()
-        candidate = (root / relative).resolve()
-    except (OSError, ValueError):
-        return None
-    if not candidate.is_relative_to(root_resolved):
-        return None
-    return candidate
 
 
 @router.post("/content", response_model=FileContentResponse)

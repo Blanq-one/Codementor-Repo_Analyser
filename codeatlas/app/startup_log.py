@@ -66,6 +66,7 @@ def effective_settings_line(config: AppConfig) -> str:
         f"record_format={_per_kind(kinds, config.record_format_for)}, "
         f"bm25={_per_kind(kinds, lambda kind: 'on' if config.bm25_enabled_for(kind) else 'off')}, "
         f"chat_mode={config.chat_mode}, "
+        f"overview_brief={config.overview_brief}, "
         f"llm_model={config.llm_model}, "
         f"reasoning_effort={config.llm_reasoning_effort or UNSET} (sent for this model: {will_be_sent})"
     )

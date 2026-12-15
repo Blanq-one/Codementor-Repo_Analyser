@@ -36,6 +36,7 @@ from codeatlas.services.qa.grounded_chat import (
     stage_event,
     stream_tokens,
 )
+from codeatlas.services.qa.overview_context import REASONING_STEP, keep_top, overview_brief_for, overview_enabled
 from codeatlas.services.state.repo_state_store import RepoStateStore
 
 router = APIRouter(prefix="/ask", tags=["qa"])
@@ -182,7 +183,9 @@ async def ask_stream(
                 )
             elif _grounded(http_request) and request.mode != "deep":
                 # ---- Repo mode, grounded: one search, one streamed model call ----
-                async for event in _run_grounded(answers, llm_provider, request, history, timer, conversations, start):
+                async for event in _run_grounded(
+                    answers, llm_provider, request, history, timer, conversations, start, http_request, state_store
+                ):
                     yield _sse(event)
             else:
                 # ---- Repo mode ----
@@ -191,7 +194,9 @@ async def ask_stream(
                     # finishes, so the wait is visible rather than silent.
                     yield _sse(stage_event(STAGE_PLANNING, "Planning..."))
                     result = None
-                    async for event in _run_deep(orchestrator, llm_provider, request, history, timer):
+                    async for event in _run_deep(
+                        orchestrator, llm_provider, request, history, timer, http_request, state_store
+                    ):
                         if event["type"] == "result":
                             result = event["result"]
                         else:
@@ -214,6 +219,24 @@ async def ask_stream(
                         timer,
                         lambda: orchestrator.search(search_question or request.question, request.repo_id),
                     )
+                    brief = ""
+                    if overview_enabled(http_request.app.state.config):
+                        # Judged on the question search ran with, never on the raw follow-up.
+                        brief = await loop.run_in_executor(
+                            None,
+                            run_timed,
+                            timer,
+                            lambda: overview_brief_for(
+                                http_request.app.state.config,
+                                state_store,
+                                request.repo_id,
+                                search_question or request.question,
+                            ),
+                        )
+                    if brief:
+                        # Before the file list goes out, so the list, the prompt and the citations
+                        # are still one list.
+                        retrieved = keep_top(retrieved)
                     # The search is finished and the model has not been asked anything yet. This
                     # path could not send this event while it summarised its own search through
                     # the model first; now that it does not, the one moment grounded mode has -
@@ -225,7 +248,7 @@ async def ask_stream(
                         None,
                         run_timed,
                         timer,
-                        lambda: _answer_from(orchestrator, request, retrieved, history, search_question),
+                        lambda: _answer_from(orchestrator, request, retrieved, history, search_question, brief),
                     )
 
                 yield _sse(stage_event(STAGE_ANSWERING, "Streaming answer..."))
@@ -286,7 +309,9 @@ def _grounded(http_request: Request) -> bool:
     return getattr(http_request.app.state.config, "chat_mode", "") == GROUNDED
 
 
-async def _run_grounded(answers, llm_provider, request: AskRequest, history, timer, conversations, start):
+async def _run_grounded(
+    answers, llm_provider, request: AskRequest, history, timer, conversations, start, http_request, state_store
+):
     """One search, then the model's own tokens, forwarded as they arrive.
 
     Everything the legacy path guarantees still holds: the unknown-repo 404 happened before the
@@ -311,6 +336,16 @@ async def _run_grounded(answers, llm_provider, request: AskRequest, history, tim
         timer,
         lambda: grounded_context(answers, request.repo_id, search_question, top_k=5, total_max_chars=6000),
     )
+    brief = ""
+    if overview_enabled(http_request.app.state.config):
+        brief = await loop.run_in_executor(
+            None,
+            run_timed,
+            timer,
+            lambda: overview_brief_for(http_request.app.state.config, state_store, request.repo_id, search_question),
+        )
+    if brief:
+        context = keep_top(context)
 
     # The search is finished and the model has not been asked anything yet, so this is the one
     # moment at which the files that will be cited are known and nothing has been spent. A
@@ -321,7 +356,7 @@ async def _run_grounded(answers, llm_provider, request: AskRequest, history, tim
     yield retrieved_event(context.snippets)
 
     llm = llm_provider.get_chat_model()
-    messages = build_messages(request.question, context, history)
+    messages = build_messages(request.question, context, history, overview=brief)
     outcome = None
     stream = stream_tokens(llm, messages, context, on_first_token=lambda: timer.mark("first_model_token"))
     # This mode's one model call, timed as the `llm` stage the other paths record, so a grounded
@@ -348,6 +383,8 @@ async def _run_grounded(answers, llm_provider, request: AskRequest, history, tim
         steps.append(f"Used {len(history)} earlier turn(s) of this conversation.")
     if search_question != request.question:
         steps.append(f"Searched with the follow-up rewritten as: {search_question}")
+    if brief:
+        steps.append(REASONING_STEP)
 
     if request.session_id and answer and outcome and not outcome.failed and not outcome.quota:
         conversations.add(request.session_id, request.repo_id, request.question, answer)
@@ -384,7 +421,15 @@ def _search_question(llm_provider, question: str, history: list[Turn]) -> str | 
         return rewrite_question(llm_provider.get_chat_model(), question, history)
 
 
-async def _run_deep(orchestrator, llm_provider, request: AskRequest, history: list[Turn], timer: StageTimer):
+async def _run_deep(
+    orchestrator,
+    llm_provider,
+    request: AskRequest,
+    history: list[Turn],
+    timer: StageTimer,
+    http_request: Request | None = None,
+    state_store=None,
+):
     """Bridge the orchestrator's blocking generator into the event loop.
 
     The graph calls the model, so it must not run on the event loop. A worker thread pushes
@@ -400,8 +445,14 @@ async def _run_deep(orchestrator, llm_provider, request: AskRequest, history: li
             # fast path does, so deep mode searches with the visitor's meaning rather than
             # with "why does it do that?".
             search_question = _search_question(llm_provider, request.question, history)
+            config = http_request.app.state.config if http_request is not None else None
+            kwargs = {}
+            if overview_enabled(config):
+                brief = overview_brief_for(config, state_store, request.repo_id, search_question or request.question)
+                if brief:
+                    kwargs["overview_brief"] = brief
             for event in orchestrator.stream_question(
-                request.question, request.repo_id, request.session_id, search_question=search_question
+                request.question, request.repo_id, request.session_id, search_question=search_question, **kwargs
             ):
                 events.put(event)
         except Exception as exc:  # noqa: BLE001 - reported to the caller as an event
@@ -425,7 +476,9 @@ async def _run_deep(orchestrator, llm_provider, request: AskRequest, history: li
         await worker
 
 
-def _answer_from(orchestrator, request: AskRequest, retrieved, history: list[Turn], search_question: str | None):
+def _answer_from(
+    orchestrator, request: AskRequest, retrieved, history: list[Turn], search_question: str | None, brief: str = ""
+):
     """The default path's answer, over snippets the controller already holds.
 
     The two halves are run separately so the file list can go out between them; this is the
@@ -438,17 +491,23 @@ def _answer_from(orchestrator, request: AskRequest, retrieved, history: list[Tur
     semantic search - and on the live server, which runs the cloudflare provider, that is
     exactly the case it exists for. A field added to the result type later arrives carried.
     """
+    # The facts keyword only when there is a brief, so an orchestrator stand-in written before it
+    # existed is called exactly as it always was.
+    extra = {"facts": brief} if brief else {}
     result = orchestrator.answer_from(
         request.question,
         retrieved,
         request.repo_id,
         history=format_history(history),
+        **extra,
     )
     steps = list(result.reasoning_steps)
     if history:
         steps.append(f"Used {len(history)} earlier turn(s) of this conversation.")
     if search_question is not None:
         steps.append(f"Searched with the follow-up rewritten as: {search_question}")
+    if brief:
+        steps.append(REASONING_STEP)
     return replace(result, reasoning_steps=steps)
 
 

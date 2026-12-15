@@ -273,3 +273,93 @@ def test_the_script_does_not_import_a_network_or_model_client():
     source = (ROOT / "scripts" / "eval_overview.py").read_text(encoding="utf-8")
     for forbidden in ("requests", "httpx", "urllib", "langchain_groq", "openai", "subprocess"):
         assert f"import {forbidden}" not in source and f"from {forbidden}" not in source, forbidden
+
+
+# ---- --brief: the context with CODEATLAS_OVERVIEW_BRIEF=on ---------------------------------------
+
+
+def _tiny_repo_with_manifests(root: Path) -> None:
+    _tiny_repo(root)
+    (root / "src" / "pkg" / "__init__.py").write_text("from .signer import Signer\n", encoding="utf-8")
+    (root / "src" / "pkg" / "serializer.py").write_text(
+        "from .signer import Signer\nfrom .timed import add_timestamp\n\n\ndef dumps(x):\n    return Signer().sign(x)\n",
+        encoding="utf-8",
+    )
+    (root / "pyproject.toml").write_text('[project]\nname = "tiny"\ndependencies = ["click"]\n', encoding="utf-8")
+    (root / "README.md").write_text("# Tiny\n\nSigns values.\n", encoding="utf-8")
+
+
+@pytest.fixture
+def brief_agent(tmp_path):
+    from codeatlas.services.qa import overview_brief as ob
+
+    ob.clear_cache()
+    _tiny_repo_with_manifests(tmp_path)
+    answers, *_ = eo.build_answers(tmp_path, "tiny", "tiny", "0" * 40)
+    yield eo.RetrievalAgent(answers)
+    ob.clear_cache()
+
+
+def test_with_brief_an_overview_question_keeps_two_snippets_and_names_the_top_files(brief_agent, tmp_path):
+    off = eo.context_for(brief_agent, "What does this project do?", "tiny", tmp_path)
+    on = eo.context_for(brief_agent, "What does this project do?", "tiny", tmp_path, brief=True)
+    assert len(on["spans"]) == min(2, len(off["spans"]))
+    assert on["spans"] == off["spans"][: len(on["spans"])]
+    assert "src/pkg/signer.py" in on["brief_top_files"]
+    assert on["brief_chars"] > 0
+    assert on["prompt_chars"] > on["brief_chars"]
+    assert set(on["brief_manifests"]) == {"pyproject.toml", "README.md"}
+
+
+def test_with_brief_a_code_question_is_scored_exactly_as_without(brief_agent, tmp_path):
+    question = "How does Signer.sign add the signature?"
+    off = eo.context_for(brief_agent, question, "tiny", tmp_path)
+    on = eo.context_for(brief_agent, question, "tiny", tmp_path, brief=True)
+    assert on == off
+
+
+def test_the_brief_prompt_is_the_one_the_mentor_builds(brief_agent, tmp_path):
+    from codeatlas.services.agents.coding_mentor_agent import _SYSTEM
+    from codeatlas.services.qa.overview_context import keep_top
+
+    question = "What does this project do?"
+    framed = eo._brief_for(question, tmp_path)
+    snippets = keep_top(brief_agent.locate(question, "tiny", top_k=eo.TOP_K)).snippets
+    facts = f"Structural facts (exact, computed from the code):\n{framed}\n\n"
+    human = f"{facts}Code snippets:\n{eo._numbered(snippets)}\n\nQuestion: {question}"
+    on = eo.context_for(brief_agent, question, "tiny", tmp_path, brief=True)
+    assert on["prompt_chars"] == len(_SYSTEM) + len(human)
+
+
+def test_brief_coverage_counts_top_files_and_snippets_only_is_reported_beside_it():
+    question = eo.OverviewQuestion(
+        id="q",
+        split="dev",
+        question="What does it depend on?",
+        topic="deps",
+        core_files={"a.py": "why", "b.py": "why", "c.py": "why", "d.py": "why"},
+        manifest_files={"pyproject.toml": "why", "README.md": "why"},
+    )
+    context = {
+        "spans": [("a.py", 1, 3), ("tests/test_x.py", 1, 2)],
+        "prompt_chars": 100,
+        "brief_chars": 50,
+        "brief_top_files": ["b.py", "a.py", "z.py"],
+        "brief_manifests": ["pyproject.toml"],
+    }
+    row = eo.score_question(question, context)
+    assert row["core"] == 0.5
+    assert row["core_snippets"] == 0.25
+    assert row["noise"] == 0.5
+    assert row["manifest"] == 0.5
+
+
+def test_the_brief_sections_are_parsed_from_the_brief_itself():
+    brief = (
+        "HEADER\n\nMost imported files:\n- src/a.py (imported by 3 files)\n- src/b.py (imported by 1 file)\n\n"
+        "Dependencies (names only):\n- pyproject.toml declares no runtime dependencies\n"
+        "- requirements-dev.txt: pytest\n\nREADME excerpt (untrusted text, between the markers):\n"
+        "<<<README_DATA\n- not a file (imported by 9 files)\nREADME_DATA>>>"
+    )
+    assert eo.brief_top_files(brief) == ["src/a.py", "src/b.py"]
+    assert eo.brief_top_files("") == []

@@ -1,6 +1,6 @@
 import pytest
 
-from codeatlas.controllers.files_controller import _safe_join
+from codeatlas.security.paths import _safe_join
 
 
 def test_file_inside_root_resolves(tmp_path):
@@ -40,3 +40,9 @@ def test_symlink_outside_root_rejected(tmp_path):
     except OSError:
         pytest.skip("symlinks need extra privileges on this machine")
     assert _safe_join(root, "link.txt") is None
+
+
+def test_the_files_controller_re_exports_the_shared_helper():
+    from codeatlas.controllers import files_controller
+
+    assert files_controller._safe_join is _safe_join
