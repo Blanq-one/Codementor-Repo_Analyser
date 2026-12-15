@@ -23,7 +23,10 @@ response body that a proxy may log.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
+from codeatlas.observability.agent_metrics import agent_run
+from codeatlas.services.agents.verifier_agent import VerificationReport, verify_answer
 from codeatlas.services.qa.answer_service import GroundedAnswer
 from codeatlas.services.qa.grounded_chat import AGENTS
 from codeatlas.services.qa.overview_context import keep_top
@@ -100,6 +103,28 @@ class AgentsPipeline:
         rows = sum(1 for line in facts.splitlines() if line.startswith("- "))
         return agent_event("analyst", RAN, "computed structural facts from the call graph", ms, 0, {"facts": rows})
 
+    # ---- verifier (no model call; only when the setting is on) ----
+    @staticmethod
+    def verify(answer: str, root: str | Path | None, snippets) -> VerificationReport | None:
+        """The report on the finished answer, or None when the repository's files cannot be found."""
+        if not root:
+            return None
+        with agent_run("verifier"):
+            return verify_answer(answer, root, snippets)
+
+    @staticmethod
+    def verifier_event(report: VerificationReport | None, ms: float) -> dict:
+        """Counts only; which citations failed and why is in the done event's report."""
+        if report is None:
+            return agent_event("verifier", SKIPPED, "the repository's files are not available to check against", ms)
+        data = {
+            "total": report.total,
+            "passed": report.passed,
+            "failed": report.failed,
+            "identifiers_checked": report.identifiers_checked,
+        }
+        return agent_event("verifier", RAN, report.detail(), ms, 0, data)
+
     # ---- mentor ----
     def mentor(self, question: str, retrieved: GroundedAnswer, repo_id: str, history_text: str, facts: str):
         """The one model call. It makes none when there is nothing to read (the mentor says so itself)."""
@@ -114,6 +139,11 @@ class AgentsPipeline:
         )
         data = {"snippets": len(retrieved.snippets), "facts": has_facts, "history_turns": turns}
         return agent_event("mentor", RAN, detail, ms, outcome.calls, data)
+
+
+def verifier_enabled(config) -> bool:
+    """True only when `CODEATLAS_CITATION_VERIFIER` reads "on". A missing attribute is "off"."""
+    return getattr(config, "citation_verifier", "off") == "on"
 
 
 def combine_facts(brief: str, analyst: str | None) -> str:

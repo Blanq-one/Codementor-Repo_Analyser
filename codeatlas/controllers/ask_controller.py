@@ -20,7 +20,7 @@ from codeatlas.observability.timing import StageTimer, record_fact, run_timed, s
 from codeatlas.observability.tracker import tracker
 from codeatlas.schemas.ask import AskRequest, AskResponse
 from codeatlas.services.agents.orchestration import ANSWER_ERROR_PREFIX, AgentOrchestrator
-from codeatlas.services.agents.pipeline import AgentsPipeline, agents_mode, combine_facts, route
+from codeatlas.services.agents.pipeline import AgentsPipeline, agents_mode, combine_facts, route, verifier_enabled
 from codeatlas.services.llm.provider import LlmProvider
 from codeatlas.services.memory.conversation import ConversationStore, Turn, format_history
 from codeatlas.services.qa.answer_service import AnswerService
@@ -426,7 +426,8 @@ async def _run_agents(
     loop = asyncio.get_event_loop()
     config = http_request.app.state.config
     pipeline = AgentsPipeline(orchestrator)
-    steps_planned = route()
+    verify = verifier_enabled(config)
+    steps_planned = route(verify)
     yield {**stage_event(STAGE_RETRIEVING, "Retrieving context..."), "route": steps_planned}
 
     def ms_since(t0: float) -> float:
@@ -476,6 +477,17 @@ async def _run_agents(
     )
     yield pipeline.mentor_event(outcome, retrieved, bool(facts_text), len(history), ms_since(t0))
 
+    # verifier: only when switched on; with it off no verification data of any kind is sent
+    report = None
+    if verify:
+        t0 = time.perf_counter()
+        state = state_store.get(request.repo_id)
+        root = getattr(state, "root_path", "") if state is not None else ""
+        report = await loop.run_in_executor(
+            None, run_timed, timer, lambda: pipeline.verify(outcome.answer, root, retrieved.snippets)
+        )
+        yield pipeline.verifier_event(report, ms_since(t0))
+
     yield stage_event(STAGE_ANSWERING, "Streaming answer...")
     answer = outcome.answer
     chunk_size = 4  # words per chunk, as the default path does
@@ -493,6 +505,7 @@ async def _run_agents(
         "retrieval",
         *(["analyst"] if facts is not None else []),
         "mentor",
+        *(["verifier"] if report is not None else []),
     ]
     steps = [
         f"Agents mode: {' -> '.join(steps_planned)} (a fixed route; no planner).",
@@ -506,6 +519,8 @@ async def _run_agents(
     if brief:
         steps.append(REASONING_STEP)
     steps.append(f"Agents that ran: {' -> '.join(agents_used)}.")
+    if report is not None:
+        steps.append(f"Verifier: {report.detail()}.")
 
     if request.session_id and not answer.startswith(ANSWER_ERROR_PREFIX):
         conversations.add(request.session_id, request.repo_id, request.question, answer)
@@ -516,7 +531,7 @@ async def _run_agents(
         agents_used=agents_used,
     )
     timer.log("ask_stream")
-    yield {
+    done = {
         "type": "done",
         "citations": outcome.citations,
         "reasoning_steps": steps,
@@ -526,6 +541,9 @@ async def _run_agents(
         "route": steps_planned,
         "timings_ms": timer.as_dict(),
     }
+    if report is not None:
+        done["verification"] = report.as_dict()
+    yield done
 
 
 def _search_question(llm_provider, question: str, history: list[Turn]) -> str | None:

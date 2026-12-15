@@ -38,9 +38,9 @@ def built(tmp_path_factory):
     return harness.build_repository(tmp_path_factory.mktemp("agents-mode"))
 
 
-def make_client(built, **config_changes):
+def make_client(built, model=None, **config_changes):
     root, answers = built
-    model = harness.RecordingModel()
+    model = model or harness.RecordingModel()
     config = replace(harness.CONFIG, **{"chat_mode": AGENTS, **config_changes})
     state = harness._Store(root)
     orchestrator = AgentOrchestrator(
