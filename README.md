@@ -1,106 +1,114 @@
 # CodeMentor AI
 
-**An agentic code-intelligence assistant that answers natural-language questions about a codebase — combining semantic retrieval with structural (AST) analysis, so it doesn't just sound right, it's actually right.**
+CodeMentor AI answers natural-language questions about a public Git repository. It indexes the code with Tree-sitter, retrieves the most relevant files and functions, and has a language model answer from them with citations back to the source files.
 
-🔗 **Live demo:** [codemento-ai.vercel.app](https://codemento-ai.vercel.app)
+It is a small project with measured but narrow evaluation (see [Results](#results) and [Limitations](#limitations)). It is not presented as production ready.
 
-*(Formerly named CodeAtlas — the Python package and internal env vars still use that name, e.g. `codeatlas/`, `CODEATLAS_*`.)*
+*Formerly named CodeAtlas: the Python package and the environment variables still use that name (`codeatlas/`, `CODEATLAS_*`).*
 
----
+## Live demo
 
-## Why it's built this way
+https://codemento-ai.vercel.app/
 
-The first version of CodeMentor AI relied on pure semantic search: embed the codebase, retrieve the closest chunks by vector similarity, hand them to an LLM. It demoed beautifully — clean answers, fast, impressive in front of anyone watching.
+The hosted demo runs with the `cloudflare` embedding provider, so retrieval there is semantic. This is the maintainer's deployment setting: it is not recorded in this repository, which only contains the provider and a proposal for its settings (`docs/RESULTS.md`, "Proposal: Render settings for the semantic provider"). When that provider's daily allowance is used up, or a repository is over its document cap, questions are answered from the keyword (hash) index and the visitor is shown a note.
 
-It was also quietly wrong.
+## How it works
 
-Ask "where is this function called?" and a pure embedding retriever will confidently return code that's *semantically* related to the question, not code that's *structurally* connected to the answer. Embeddings capture meaning, not call graphs, import chains, or scope. The demo never revealed this, because demos are usually a handful of questions the builder already expects to work.
+```mermaid
+flowchart LR
+    U[Repository URL] --> L[Clone with limits]
+    L --> P[Tree-sitter parse<br/>files, functions, imports]
+    P --> R[Records]
+    R --> H[Hash index<br/>+ BM25]
+    R --> C[Cloudflare index<br/>optional]
+    Q[Question] --> S[Search + keyword rerank]
+    H --> S
+    C --> S
+    S --> M[Language model]
+    M --> A[Answer with citations]
+    P --> G[Python call graph<br/>structural analysis]
+    G -.deep mode.-> M
+```
 
-I caught the problem by doing the thing that doesn't demo well: building an evaluation set of real questions with known-correct answers, including structural ones like "who calls this?" and "what does this function depend on?" Running that set against the semantic-only pipeline surfaced a consistent, silent failure mode on exactly the questions that matter most for understanding unfamiliar code.
+- **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files).
+- **Retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
+- **Answering** has three paths, chosen by `CODEATLAS_CHAT_MODE` and the request's `mode`:
+  - `legacy` (the code default): the agent pipeline that the recorded measurements describe. It makes several model calls before the first word is sent, so the answer is not token-streamed. The server does send status events while it works.
+  - `grounded` (opt-in): one search and one model call whose tokens are streamed to the browser.
+  - `deep` (per request): the five-agent LangGraph pipeline (planner, retrieval, analyst, mentor, memory), with each step sent as it finishes.
+- **Structural analysis**: a deterministic call graph built from Tree-sitter, used by the analyst agent in deep mode.
 
-The fix was to rearchitect: add a structural/AST analysis path alongside semantic retrieval, and route each question to the path (or combination of paths) that can actually answer it. The failing cases from the original eval set became permanent regression coverage, so this specific failure mode can never come back unnoticed.
+## Features and their scope
 
-The principle driving the project going forward: **the impressive demo is the easy part. The real work — and the real signal of whether a system works — is the evals that catch what the demo doesn't show you.**
-
----
-
-## Architecture
-
-CodeMentor AI is an agentic pipeline, not a single retrieval call. Five **LangGraph** agents handle a question end to end:
-
-- **Planner** — reads the incoming question and routes it to the path (or combination of paths) that can actually answer it: semantic, structural, or both.
-- **Retriever** — embeds the question, pulls candidate chunks via **FAISS** vector search, and reranks them by relevance for the semantic/RAG path.
-- **Analyzer** — resolves structural questions (call sites, import relationships, definition locations) against an **AST/dependency-parsed** representation of the codebase (via Tree-sitter), deterministically, rather than from vector proximity.
-- **Mentor** — synthesizes the final response from whichever context the retriever and/or analyzer produced, grounding the answer with citations back to the source files.
-- **Memory** — carries conversation and session state across turns, so follow-up questions don't need to re-state context already established earlier in the conversation.
-
-Supporting the five agents:
-
-- **Backend:** [FastAPI](https://fastapi.tiangolo.com/), serving the planner/agent pipeline over HTTP.
-- **Frontend:** a Next.js app (`codementor-ui/`) that talks to the FastAPI backend.
-- **Persistence:** local indexes and pipeline state are persisted to disk (mounted as a volume in Docker: `./.codeatlas` → `/app/.codeatlas`), so a repo doesn't need to be re-ingested and re-embedded on every run.
-- **Observability:** the service exposes metrics for **Prometheus**, visualized in **Grafana** (`ops/`), so retrieval latency, planner routing behavior, and error rates are visible in production, not just in a terminal.
-- **CI:** GitHub Actions (`.github/workflows/`) runs the test suite on every change.
-
-**Tech stack**
-
-| Layer | Tools |
+| Feature | Scope |
 |---|---|
-| Orchestration | LangGraph, LangChain |
-| Retrieval | FAISS, sentence-transformer / OpenAI embeddings, reranking |
-| Structural analysis | Tree-sitter (AST parsing), dependency graph analysis (NetworkX) |
-| LLM | OpenAI (configurable provider) |
-| Backend | FastAPI, Pydantic, Uvicorn |
-| Frontend | Next.js (`codementor-ui/`) |
-| Observability | Prometheus, Grafana |
-| CI/CD | GitHub Actions |
-| Deployment | Render (backend), Vercel (frontend) |
+| Ask about a repository, with citations that open the cited lines | Answers are only as good as the retrieved snippets; see Limitations |
+| Retrieval over files and functions | Default embedder is `hash`, a hashed bag of words, **not semantic**. Semantic search needs an opt-in provider (`cloudflare`, `fastembed`, `sentence`) and is not available for every repository: `cloudflare` has a per-repository document cap (default 600) and a daily allowance |
+| Call graph and "who calls / who imports / where is it defined" | **Python files only**; other languages in a repository are ignored by the call graph. Calls on values whose type is unknown are not resolved |
+| Deep analysis (five agents) | Opt-in per request. The default mode does not use it |
+| Chat memory for follow-ups | Kept in server memory, per browser chat and repository; lost on restart |
+| Index cache | Reuses an index when the same URL is indexed again at the same commit |
+| Admin endpoints (`/explain`, `/search`, `/generate-code`, `POST /dependencies`, `/metrics`, `/docs`) | Need an `X-API-Key` header equal to `CODEATLAS_API_KEY`; the endpoints the website uses do not |
+| Prometheus metrics and Grafana dashboards | Local stack in `docker-compose.monitoring.yml`; the retrieval gauges come from committed eval files, not live traffic ([docs/MONITORING.md](docs/MONITORING.md)) |
+| Overview brief | **Off by default in code** (`CODEATLAS_OVERVIEW_BRIEF=off`). See below |
 
----
+### Overview brief (off by default)
 
-## Evaluation
+For questions about a repository as a whole ("what does this project do?"), the brief adds a short description built without a model call: a file tree, the most-imported files, dependency names and the README's opening. When on, such a question keeps only its top 2 code snippets. It is off unless `CODEATLAS_OVERVIEW_BRIEF=on`. It was scored only on which files reach the prompt; **whether answers are better, worse or the same with it has not been tested.** Details: `docs/RESULTS.md`, "Evaluation: the overview brief".
 
-Evaluation isn't an afterthought here — it's the mechanism that found the project's core architectural flaw, and it's what keeps that flaw from coming back.
+## Results
 
-- A dedicated `tests/` suite includes an evaluation set of natural-language questions against known-correct answers, spanning both semantic questions ("what does this module do?") and structural ones ("where is this function called?").
-- The cases that exposed the original semantic-only pipeline's blind spot on structural questions are kept as **permanent regression coverage** — any future change that reintroduces that failure mode fails the suite immediately.
-- Evals gate changes: the GitHub Actions CI pipeline runs the suite on every push, so a change that looks fine in a quick manual check but breaks retrieval quality or structural accuracy doesn't get to ship silently.
+**These are small fixed question sets, not live accuracy.** Source: [eval/benchmarks.json](eval/benchmarks.json), generated by `scripts/build_benchmarks.py` from the files in `eval/results/`; the full history with commands and commits is [docs/RESULTS.md](docs/RESULTS.md).
 
-The underlying belief: a codebase-Q&A tool that hasn't been measured against real questions with known answers is a demo, not a system. CodeMentor AI is built to be the latter.
+### Retrieval
 
----
+Questions: 20 per set, over two Python repositories, itsdangerous (`672971d66a2e`) and flask (`d73fa1cdcbd8`). A hit is a retrieved record from one of the question's expected files. Both sets were written after the configurations were chosen and were each scored once. They disagree with one another, so no trend should be read from the gap between them.
 
-## Engineering quality
+| Set | Metric | `hash` (default; structured records, BM25 on) | `cloudflare` (opt-in; whole records, no fusion) |
+|---|---|---|---|
+| holdout2 (20 questions) | MRR@10 | 0.5763 | 0.5867 |
+| holdout2 (20 questions) | hit@5 | 0.75 | 0.80 |
+| holdout3 (20 questions) | MRR@10 | 0.6900 | 0.8042 |
+| holdout3 (20 questions) | hit@5 | 0.80 | 0.95 |
 
-Beyond the eval story, a few things are worth noting as signals this was built to be maintained, not just demoed:
+The embedder is `hash` (a hashed bag of words, 384 dimensions) in the left column and Cloudflare Workers AI `@cf/baai/bge-small-en-v1.5` in the right. The original held-out split is not shown because it was reused across many runs. With 20 questions, one question is 0.05 of a hit rate.
 
-- **Structured, MVC-style layout** — routing/API layer, agent/orchestration logic, and retrieval/structural services are separated, not tangled into one script.
-- **SOLID principles / dependency inversion** — components like the LLM provider, the embedding provider, and the retrieval backend are swappable via configuration (`CODEATLAS_LLM_PROVIDER`, `CODEATLAS_EMBEDDING_PROVIDER`) rather than hard-coded.
-- **CI on every change** — via GitHub Actions, so regressions (including the structural-reasoning ones described above) are caught before merge, not after deploy.
-- **Containerized and reproducible** — a single Dockerfile and docker-compose setup bring up the full service (and, optionally, the full monitoring stack) with no manual setup steps.
+### Structural analysis
 
----
+The call graph's answers to 49 structural questions (24 itsdangerous, 25 flask) were compared with Python's own `ast` on the same pinned commits: precision 1.000, recall 0.967. Two Python libraries by the same authors, with questions chosen by hand, is a small, narrow sample. Reproduce with `python scripts/structural_eval.py`. See `eval/results/structural/README.md`.
 
-## Quick start
+### What is not measured
 
-### Prerequisites
-- Python 3.11
-- An OpenAI API key (or Groq key, depending on provider config)
+- **Answer quality is checked only by weak string tests**: `scripts/answer_smoke.py` asks 15 questions (`eval/answer_smoke_questions.json`) and checks whether the expected file is cited and whether a short phrase appears. No judge model, no check that an answer is correct or complete. It costs real tokens and is not part of CI.
+- End-to-end latency is not benchmarked; it depends on the model provider.
 
-### Local install
+## Run it locally
+
+Requirements: Python 3.11, `git`, and for the frontend Node 20 (the version CI uses).
+
+### Backend
 
 ```bash
 git clone https://github.com/shruti25838/CodeMentor-AI.git
 cd CodeMentor-AI
-
 pip install -r requirements.txt
 cp .env.example .env
-# edit .env and set OPENAI_API_KEY (and/or GROQ_API_KEY)
-
+# edit .env: the default LLM provider is groq, so set GROQ_API_KEY
+# (or set CODEATLAS_LLM_PROVIDER=openai and OPENAI_API_KEY)
 uvicorn codeatlas.app.main:app --reload --port 8000
 ```
 
-The API is now running at `http://localhost:8000`.
+The API is at `http://localhost:8000`. `.env.example` has `CODEATLAS_AUTH_ENABLED=true`, so the admin endpoints answer 503 until `CODEATLAS_API_KEY` is set; set `CODEATLAS_AUTH_ENABLED=false` for local development only.
+
+### Frontend
+
+```bash
+cd codementor-ui
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000`. The frontend calls `NEXT_PUBLIC_API_URL`, which defaults to `http://localhost:8000`. `http://localhost:3000` and `:3001` are in the default `CODEATLAS_ALLOWED_ORIGINS`.
 
 ### Docker
 
@@ -108,48 +116,96 @@ The API is now running at `http://localhost:8000`.
 docker compose up --build
 ```
 
-This builds the image and starts the service on port `8000`, with local indexes/state persisted to `./.codeatlas` on the host.
+This builds the image and serves the API on port 8000, with indexes and state kept in `./.codeatlas` on the host. **The compose file does not pass a model key into the container, so chat does not work out of the box.** It also sets `CODEATLAS_LLM_PROVIDER=openai`, overriding the code default of `groq`. To use Groq, add to the `environment:` section of `docker-compose.yml`:
 
-### With monitoring (Prometheus + Grafana)
+```yaml
+      CODEATLAS_LLM_PROVIDER: "groq"
+      GROQ_API_KEY: ${GROQ_API_KEY}
+```
+
+(replacing the `openai` provider line, and exporting `GROQ_API_KEY` in your shell). To use OpenAI, pass `OPENAI_API_KEY` the same way, and set `CODEATLAS_LLM_MODEL`: the default model name, `openai/gpt-oss-20b`, is a Groq model id. Indexing works without a key. The compose file uses the `hash` embedder and turns admin authentication off.
+
+Optional embedding providers are not in the default image: `fastembed` is built in with `docker build --build-arg INSTALL_FASTEMBED=1 .`, and `sentence` needs `sentence-transformers`, which is not in `requirements.txt`.
+
+### Monitoring (Prometheus and Grafana)
 
 ```bash
+export CODEATLAS_API_KEY=<a key you choose>
 docker compose -f docker-compose.monitoring.yml up --build
 ```
 
-This starts the service, plus:
-- **Prometheus** on `http://localhost:9090` (config: `ops/prometheus.yml`)
-- **Grafana** on `http://localhost:3000`
+**`CODEATLAS_API_KEY` is required**: Prometheus reads `/metrics` with it, and compose refuses to start without it. Prometheus is on `http://localhost:9090` and Grafana on `http://localhost:3000` (first login `admin` / `admin`; this port collides with the frontend dev server). This compose file also passes no model key; see [docs/MONITORING.md](docs/MONITORING.md).
 
-### Environment variables
+Commands in this section were checked against the files they use (requirements, Dockerfile, compose files, `package.json`, workflows). The Docker and monitoring commands, `npm ci` and `npm run dev` have not been run as part of writing this README.
 
-| Variable | Purpose |
-|---|---|
-| `CODEATLAS_LLM_PROVIDER` | LLM backend to use (e.g. `openai`) |
-| `CODEATLAS_LLM_MODEL` | Model name (e.g. `gpt-4o-mini`) |
-| `CODEATLAS_LLM_TEMPERATURE` | Generation temperature |
-| `OPENAI_API_KEY` | OpenAI credentials (kept out of version control) |
-| `GROQ_API_KEY` | Groq credentials, if used as an alternate provider |
-| `CODEATLAS_ALLOWED_ORIGINS` | Comma-separated CORS origins for the frontend |
-| `CODEATLAS_INDEX_DIR` | Where vector indexes are persisted (`.codeatlas/indexes` by default) |
-| `CODEATLAS_STATE_DIR` | Where pipeline/session state is persisted (`.codeatlas/state` by default) |
+## Configuration
 
----
+Copy [.env.example](.env.example); every setting is documented there and a malformed value stops the app at startup. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `CODEATLAS_LLM_PROVIDER` | `groq` | `groq` or `openai` |
+| `CODEATLAS_LLM_MODEL` | `openai/gpt-oss-20b` | Model name for that provider |
+| `GROQ_API_KEY` / `OPENAI_API_KEY` | unset | Keys; put them in `.env`, never in the repository |
+| `CODEATLAS_EMBEDDING_PROVIDER` | `hash` | `hash`, `sentence`, `fastembed` or `cloudflare` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | unset | Only for the `cloudflare` provider |
+| `CODEATLAS_CHAT_MODE` | `legacy` | `legacy` or `grounded` |
+| `CODEATLAS_OVERVIEW_BRIEF` | `off` | `on` or `off` |
+| `CODEATLAS_AUTH_ENABLED` | `true` | Admin endpoints need `CODEATLAS_API_KEY` |
+| `CODEATLAS_API_KEY` | unset | Value of the `X-API-Key` header for admin endpoints |
+| `CODEATLAS_ALLOWED_ORIGINS` | in `.env.example`: `http://localhost:3000,http://localhost:3001` | CORS origins |
+| `CODEATLAS_INDEX_DIR`, `CODEATLAS_STATE_DIR` | `.codeatlas/indexes`, `.codeatlas/state` | Where indexes and state are stored |
+| `CODEATLAS_MAX_REPO_MB`, `CODEATLAS_MAX_REPO_FILES`, `CODEATLAS_CLONE_TIMEOUT_SECONDS` | `100`, `5000`, `60` | Clone limits |
+| `CODEATLAS_LLM_PER_CLIENT_PER_MINUTE` | `60` | Per-client limit on model-calling endpoints (429 over it) |
+
+The retrieval settings (record format, BM25, reranking) default to the configuration the Results section measures; changing them changes the answers.
+
+## Testing and CI
+
+```bash
+pip install ruff pytest pytest-cov pytest-asyncio httpx
+ruff check codeatlas/ tests/
+ruff format codeatlas/ tests/ --check
+TESTING=true pytest tests/
+cd codementor-ui && npm run lint && npm run build
+```
+
+Workflows in `.github/workflows/`, which run on pushes and pull requests to `main`, only when files they cover change:
+
+- [backend-ci.yml](.github/workflows/backend-ci.yml): ruff lint and format check, pytest, a Docker build, and an informational structural eval that never blocks a merge.
+- [frontend-ci.yml](.github/workflows/frontend-ci.yml): `npm ci`, lint and build. It does not run `npm test`.
+- [retrieval-eval.yml](.github/workflows/retrieval-eval.yml): fails if MRR@10 or recall@20 on the two 20-question sets (`--split all`) drops below the values recorded in `docs/RESULTS.md`, per repository. It uses no model key and is a required check only if branch protection says so.
+- [mirror.yml](.github/workflows/mirror.yml): mirrors every push to a second repository.
+
+The unit tests use fake providers; a guard test fails if one reaches a real provider. Answer quality is not covered by them, only by the weak string tests described above.
 
 ## Repository layout
 
 ```
-CodeMentor-AI/
-├── codeatlas/            # FastAPI backend — agents, retrieval, structural analysis
-├── codementor-ui/        # Next.js frontend
-├── ops/                  # Prometheus config and monitoring assets
-├── tests/                # Evaluation set + regression tests, gating CI
-├── .github/workflows/    # CI pipeline
-├── Dockerfile
-├── docker-compose.yml
-├── docker-compose.monitoring.yml
-└── requirements.txt
+codeatlas/            Backend: app/, controllers/, services/ (agents, retrieval, qa, parsing, ...), observability/
+codementor-ui/        Next.js frontend
+eval/                 Question sets (questions/), recorded results (results/), benchmarks.json
+scripts/              Eval, benchmark and probe scripts
+tests/                Unit and route tests
+ops/                  Prometheus config and Grafana dashboards
+docs/                 RESULTS.md (measurement log), MONITORING.md
+.github/workflows/    CI
+Dockerfile            Image (copies README.md, so it must stay at the root)
+docker-compose.yml, docker-compose.monitoring.yml
+requirements.txt, requirements-fastembed.txt (optional)
 ```
 
----
+## Limitations
 
+- Answer quality is unmeasured beyond weak string tests; do not read the retrieval numbers as answer accuracy.
+- The call graph covers Python only, resolves only what imports and scope make certain, and misses some calls (recall 0.967 on the sample above).
+- The default `hash` embedder is not semantic. Semantic search is opt-in, not available for every repository, and bounded by a daily allowance.
+- Evaluation covers two Python libraries and small question sets; results may not carry over to other languages or larger repositories.
+- The default answering path is not token-streamed.
+- Chat history lives in server memory and is lost on restart.
+- The overview brief is off by default, and its effect on answers is untested.
+- Deep mode's five-agent pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
 
+## License
+
+There is no license yet. No `LICENSE` file is in this repository, so no permission to use, copy or distribute the code is granted beyond what GitHub's terms allow.
