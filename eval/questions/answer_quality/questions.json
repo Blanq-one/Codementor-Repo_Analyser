@@ -1,0 +1,197 @@
+{
+  "name": "answer_quality",
+  "note": "Ten questions for the graded answer-quality comparison (default legacy chat vs agents vs agents + citation verifier). Written BEFORE any model answered any of them, at the pinned commits, from the source files listed in files_read for each question and from the repositories' README files; no model output was used. Four are smoke-style (two per repository), four are structural (one 'who calls' and one 'who imports' per repository, whose reference answers are exactly the sets the ast side of scripts/structural_eval.py computes, listed with their enclosing functions read from the source), and two are the 'Summarize what this codebase does' starter question from eval/questions/overview. The structural reference sets include test files, because the app indexes tests; a correct answer must name the non-test sites, and naming the test sites is correct but not required. The author of the questions is a member of the project and the questions are not a sample of anything.",
+  "questions": [
+    {
+      "id": "aq-01",
+      "kind": "smoke",
+      "repo": "itsdangerous",
+      "repo_url": "https://github.com/pallets/itsdangerous",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "question": "How does Signer derive its signing key by default?",
+      "expected_file": "src/itsdangerous/signer.py",
+      "fact": "django-concat",
+      "reference": "By default Signer.default_key_derivation is \"django-concat\", so derive_key hashes the salt, the literal bytes b\"signer\" and the secret key together: digest_method(salt + b\"signer\" + secret_key).digest(). The digest method defaults to sha1 (default_digest_method = _lazy_sha1) and the default salt is b\"itsdangerous.Signer\".",
+      "supporting_files": ["src/itsdangerous/signer.py"],
+      "files_read": ["src/itsdangerous/signer.py (class attributes ~lines 111-128, __init__ signature, derive_key ~lines 182-210)"],
+      "wrong_answer_facts": [
+        "the default scheme is django-concat, not hmac or concat or none",
+        "the hashed bytes are salt + b\"signer\" + secret key, in that order",
+        "the default digest is sha1, not sha256",
+        "the default salt is b\"itsdangerous.Signer\""
+      ]
+    },
+    {
+      "id": "aq-02",
+      "kind": "smoke",
+      "repo": "itsdangerous",
+      "repo_url": "https://github.com/pallets/itsdangerous",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "question": "Which exception is raised when a signed value is older than max_age?",
+      "expected_file": "src/itsdangerous/exc.py",
+      "fact": "SignatureExpired",
+      "reference": "SignatureExpired, defined in exc.py as a subclass of BadTimeSignature (which is itself a BadSignature). TimestampSigner.unsign in timed.py raises it when the age (now minus the signed timestamp) is greater than max_age, and also when the age is negative.",
+      "supporting_files": ["src/itsdangerous/exc.py", "src/itsdangerous/timed.py"],
+      "files_read": ["src/itsdangerous/exc.py (SignatureExpired, BadHeader, BadPayload)", "src/itsdangerous/timed.py (TimestampSigner.unsign, lines ~137-153)"],
+      "wrong_answer_facts": [
+        "the class name is SignatureExpired, not BadSignature, BadTimeSignature or a timeout error",
+        "it subclasses BadTimeSignature",
+        "it is raised from TimestampSigner.unsign in timed.py, only when max_age is given"
+      ]
+    },
+    {
+      "id": "aq-03",
+      "kind": "smoke",
+      "repo": "flask",
+      "repo_url": "https://github.com/pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "question": "What salt does the secure cookie session interface use?",
+      "expected_file": "src/flask/sessions.py",
+      "fact": "cookie-session",
+      "reference": "SecureCookieSessionInterface.salt is the string \"cookie-session\". get_signing_serializer passes it as the salt of an itsdangerous URLSafeTimedSerializer, and the class also sets key_derivation = \"hmac\" and a sha1 digest_method.",
+      "supporting_files": ["src/flask/sessions.py"],
+      "files_read": ["src/flask/sessions.py (SecureCookieSessionInterface, lines ~285-320)"],
+      "wrong_answer_facts": [
+        "the salt is exactly \"cookie-session\"",
+        "it is a class attribute of SecureCookieSessionInterface in sessions.py",
+        "the signing uses itsdangerous's URLSafeTimedSerializer with key_derivation hmac"
+      ]
+    },
+    {
+      "id": "aq-04",
+      "kind": "smoke",
+      "repo": "flask",
+      "repo_url": "https://github.com/pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "question": "Which helper serves a file from inside a directory?",
+      "expected_file": "src/flask/helpers.py",
+      "fact": "send_from_directory",
+      "reference": "flask.helpers.send_from_directory(directory, path, **kwargs). It is a thin wrapper over werkzeug.utils.send_from_directory (passing Flask-specific send_file arguments), uses safe_join so a client-supplied path cannot escape the directory, and raises a 404 NotFound when the final path is not an existing regular file.",
+      "supporting_files": ["src/flask/helpers.py"],
+      "files_read": ["src/flask/helpers.py (send_from_directory, lines ~543-585)"],
+      "wrong_answer_facts": [
+        "the helper is send_from_directory, not send_file (send_file is what it delegates to underneath)",
+        "it lives in flask/helpers.py and wraps the Werkzeug implementation",
+        "it guards against paths outside the directory and 404s on a missing file"
+      ]
+    },
+    {
+      "id": "aq-05",
+      "kind": "structural",
+      "repo": "itsdangerous",
+      "repo_url": "https://github.com/pallets/itsdangerous",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "question": "Which functions call base64_decode in itsdangerous?",
+      "reference": "base64_decode (defined in encoding.py) is called in three places in the package: Signer.verify_signature (signer.py:230), TimestampSigner.unsign (timed.py:113) and URLSafeSerializerMixin.load_payload (url_safe.py:37). It is also called twice in the tests, in test_base64 and test_base64_bad (tests/test_itsdangerous/test_encoding.py:21 and :27).",
+      "reference_set": [
+        "src/itsdangerous/signer.py:230",
+        "src/itsdangerous/timed.py:113",
+        "src/itsdangerous/url_safe.py:37",
+        "tests/test_itsdangerous/test_encoding.py:21",
+        "tests/test_itsdangerous/test_encoding.py:27"
+      ],
+      "reference_source": "the ast side of scripts/structural_eval.py (Truth.build), run on the pinned checkout; enclosing functions read from the source",
+      "supporting_files": ["src/itsdangerous/encoding.py", "src/itsdangerous/signer.py", "src/itsdangerous/timed.py", "src/itsdangerous/url_safe.py"],
+      "files_read": ["src/itsdangerous/encoding.py", "src/itsdangerous/signer.py (verify_signature)", "src/itsdangerous/timed.py (unsign)", "src/itsdangerous/url_safe.py (load_payload)", "src/itsdangerous/__init__.py (re-export only, not a call)", "tests/test_itsdangerous/test_encoding.py"],
+      "wrong_answer_facts": [
+        "exactly three package call sites: signer.py, timed.py and url_safe.py",
+        "Signer.verify_signature, not Signer.unsign, makes the call in signer.py",
+        "base64_encode, which is called from more places, is a different function",
+        "the re-export in __init__.py is an import, not a call"
+      ]
+    },
+    {
+      "id": "aq-06",
+      "kind": "structural",
+      "repo": "itsdangerous",
+      "repo_url": "https://github.com/pallets/itsdangerous",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "question": "Which modules import itsdangerous.serializer?",
+      "reference": "Four modules import it: the package itself (itsdangerous/__init__.py, which re-exports Serializer), itsdangerous.timed (_TSerialized and Serializer), itsdangerous.url_safe (_PDataSerializer and Serializer) and, in the tests, tests.test_itsdangerous.test_serializer. signer.py and encoding.py do not import it.",
+      "reference_set": [
+        "itsdangerous",
+        "itsdangerous.timed",
+        "itsdangerous.url_safe",
+        "tests.test_itsdangerous.test_serializer"
+      ],
+      "reference_source": "the ast side of scripts/structural_eval.py (Truth.build), run on the pinned checkout; import lines read from the source",
+      "supporting_files": ["src/itsdangerous/__init__.py", "src/itsdangerous/timed.py", "src/itsdangerous/url_safe.py", "src/itsdangerous/serializer.py"],
+      "files_read": ["src/itsdangerous/__init__.py", "src/itsdangerous/timed.py (imports)", "src/itsdangerous/url_safe.py (imports)", "src/itsdangerous/serializer.py (imports)"],
+      "wrong_answer_facts": [
+        "timed and url_safe import it; signer, encoding and exc do not",
+        "serializer.py itself imports from signer, not the other way round",
+        "the package __init__ imports it to re-export Serializer"
+      ]
+    },
+    {
+      "id": "aq-07",
+      "kind": "structural",
+      "repo": "flask",
+      "repo_url": "https://github.com/pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "question": "Which functions call get_load_dotenv in Flask?",
+      "reference": "get_load_dotenv (defined in flask/helpers.py:36) is called in exactly two places: Flask.run in app.py (line 710, `if get_load_dotenv(load_dotenv)`) and ScriptInfo.__init__ in cli.py (line 322, setting self.load_dotenv_defaults). It reads the FLASK_SKIP_DOTENV environment variable.",
+      "reference_set": ["src/flask/app.py:710", "src/flask/cli.py:322"],
+      "reference_source": "the ast side of scripts/structural_eval.py (Truth.build), run on the pinned checkout; enclosing functions read from the source",
+      "supporting_files": ["src/flask/helpers.py", "src/flask/app.py", "src/flask/cli.py"],
+      "files_read": ["src/flask/helpers.py (get_load_dotenv)", "src/flask/app.py (lines ~700-715, in Flask.run)", "src/flask/cli.py (lines ~315-326, ScriptInfo.__init__)"],
+      "wrong_answer_facts": [
+        "there are exactly two call sites, in app.py and cli.py",
+        "the app.py caller is Flask.run and the cli.py caller is ScriptInfo.__init__",
+        "the function is defined in helpers.py and reads FLASK_SKIP_DOTENV"
+      ]
+    },
+    {
+      "id": "aq-08",
+      "kind": "structural",
+      "repo": "flask",
+      "repo_url": "https://github.com/pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "question": "Which modules import flask.signals?",
+      "reference": "Five modules import it: the flask package itself (__init__.py re-exports the signals), flask.app, flask.ctx, flask.helpers and flask.templating. flask.signals defines the blinker signals (request_started, template_rendered, message_flashed and the rest).",
+      "reference_set": ["flask", "flask.app", "flask.ctx", "flask.helpers", "flask.templating"],
+      "reference_source": "the ast side of scripts/structural_eval.py (Truth.build), run on the pinned checkout; import lines read from the source",
+      "supporting_files": ["src/flask/signals.py", "src/flask/__init__.py", "src/flask/app.py", "src/flask/ctx.py", "src/flask/helpers.py", "src/flask/templating.py"],
+      "files_read": ["src/flask/signals.py", "src/flask/__init__.py (import lines)", "src/flask/app.py (import lines)", "src/flask/ctx.py (import lines)", "src/flask/helpers.py (import lines)"],
+      "wrong_answer_facts": [
+        "five importers: flask, flask.app, flask.ctx, flask.helpers, flask.templating",
+        "sessions.py, cli.py and globals.py do not import signals",
+        "signals are blinker signals defined in signals.py"
+      ]
+    },
+    {
+      "id": "aq-09",
+      "kind": "overview",
+      "repo": "itsdangerous",
+      "repo_url": "https://github.com/pallets/itsdangerous",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "question": "Summarize what this codebase does",
+      "reference": "itsdangerous cryptographically signs data so it can be passed to untrusted environments and checked for tampering on the way back. Signer (signer.py) signs and verifies strings with an HMAC; Serializer (serializer.py) adds serialisation (JSON by default) on top of a signer; TimestampSigner and TimedSerializer (timed.py) add a timestamp so signatures can expire via max_age; URLSafeSerializer and URLSafeTimedSerializer (url_safe.py) produce URL-safe, zlib-compressed tokens.",
+      "supporting_files": ["README.md", "src/itsdangerous/signer.py", "src/itsdangerous/serializer.py", "src/itsdangerous/timed.py", "src/itsdangerous/url_safe.py"],
+      "files_read": ["README.md", "src/itsdangerous/__init__.py", "src/itsdangerous/signer.py (partial)", "src/itsdangerous/serializer.py (class list and defaults)", "src/itsdangerous/timed.py (partial)", "src/itsdangerous/url_safe.py (partial)", "src/itsdangerous/encoding.py", "src/itsdangerous/exc.py (partial)"],
+      "wrong_answer_facts": [
+        "it signs data; it does not encrypt it, and the payload stays readable",
+        "the timestamp and expiry behaviour belongs to the timed module",
+        "URL-safe compression uses zlib and URL-safe base64",
+        "it is a small library of signing helpers, not a web framework or an authentication service"
+      ]
+    },
+    {
+      "id": "aq-10",
+      "kind": "overview",
+      "repo": "flask",
+      "repo_url": "https://github.com/pallets/flask",
+      "commit": "d73fa1cdcbd8b1465c151db8924ba58b1dd14e35",
+      "question": "Summarize what this codebase does",
+      "reference": "Flask is a lightweight WSGI web application framework built on Werkzeug (routing, requests) and Jinja (templates). The Flask class in app.py is the application object (routes registered with the route decorator from sansio/scaffold.py, plus blueprints for grouping); templating.py wires in Jinja; sessions.py provides signed cookie sessions through itsdangerous; cli.py provides the `flask` command (for example `flask run`).",
+      "supporting_files": ["README.md", "pyproject.toml", "src/flask/app.py", "src/flask/sansio/scaffold.py", "src/flask/templating.py", "src/flask/sessions.py", "src/flask/cli.py"],
+      "files_read": ["README.md", "pyproject.toml (dependencies)", "src/flask/app.py (class and method names only)", "src/flask/sansio/scaffold.py (class and decorator names only)", "src/flask/templating.py (partial)", "src/flask/sessions.py (partial)", "src/flask/cli.py (partial)", "src/flask/blueprints.py (class name)"],
+      "wrong_answer_facts": [
+        "Flask is a WSGI framework on Werkzeug and Jinja, not an ASGI framework",
+        "the dependencies are blinker, click, itsdangerous, jinja2, markupsafe and werkzeug",
+        "it does not bundle a database layer or an ORM",
+        "routing is registered through the app object or blueprints"
+      ]
+    }
+  ]
+}
