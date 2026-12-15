@@ -20,6 +20,7 @@ import eval_overview as eo  # noqa: E402
 
 QUESTIONS = ROOT / "eval" / "questions"
 OVERVIEW = QUESTIONS / "overview"
+ANSWER_QUALITY = QUESTIONS / "answer_quality"
 CACHE = ROOT / ".codeatlas" / "eval-repos"
 
 STARTERS = [
@@ -127,6 +128,10 @@ def _earlier_questions() -> list[str]:
     texts = []
     for path in QUESTIONS.rglob("*.json"):
         if OVERVIEW in path.parents:
+            continue
+        # The answer-quality set re-asks questions from the smoke and overview sets on purpose, to
+        # grade the answers to them; it is not one of the retrieval sets this test keeps apart.
+        if ANSWER_QUALITY in path.parents:
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
         items = data["questions"] if isinstance(data, dict) else data
