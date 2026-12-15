@@ -144,7 +144,7 @@ Commands in this section were checked against the files they use (requirements, 
 
 ## Configuration
 
-Copy [.env.example](.env.example); every setting is documented there and a malformed numeric or retrieval setting stops the app at startup; `CODEATLAS_AUTH_ENABLED` and `CODEATLAS_INDEX_CACHE` are the exceptions: any value other than `true` turns them off. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
+Copy [.env.example](.env.example); every setting is documented there and a malformed numeric, true/false or retrieval setting stops the app at startup (`CODEATLAS_AUTH_ENABLED` and `CODEATLAS_INDEX_CACHE` accept only `true` or `false`). An unrecognised `CODEATLAS_LLM_PROVIDER` does not stop the app. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
 
 | Setting | Default | Purpose |
 |---|---|---|
