@@ -176,6 +176,24 @@ class AgentOrchestrator:
         """
         return self._retrieve(question, repo_id, summarise=False)
 
+    def analyst_facts(self, question: str, repo_id: str) -> str | None:
+        """The analyst's structural facts for a question, or None when it has no real answer.
+
+        **No model call.** None covers every way of having nothing to say: the question is not
+        a structural one, the repository has no graph, the graph found nothing, or the analyst
+        stand-in has no `structural_facts` at all. Used by the `agents` chat mode; the deep
+        graph's analyst step is unchanged.
+        """
+        facts = getattr(self._analyst_agent, "structural_facts", None)
+        if facts is None:
+            return None
+        try:
+            with agent_run("analyst"):
+                return facts(question, repo_id)
+        except Exception as exc:  # noqa: BLE001 - the analyst is optional context, never a reason to fail
+            self._logger.warning("Analyst failed (%s)", type(exc).__name__)
+            return None
+
     def answer_from(
         self, question: str, retrieved: GroundedAnswer, repo_id: str, history: str = "", facts: str = ""
     ) -> AnswerResult:
