@@ -1,0 +1,6806 @@
+{
+ "verifier-off": {
+  "follow-up": {
+   "calls": 3,
+   "events": [
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "turns_used": 0
+      },
+      "detail": "no earlier turns in this conversation",
+      "name": "memory",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/timed.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 0,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is defined in ",
+      "type": "token"
+     },
+     {
+      "content": "pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "retrieval",
+       "mentor"
+      ],
+      "citations": [
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+      ],
+      "model_calls": 1,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Agents that ran: retrieval -> mentor."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor"
+      ],
+      "type": "done"
+     }
+    ],
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "rewrote_follow_up": true,
+       "turns_used": 1
+      },
+      "detail": "used 1 earlier turn(s) of this conversation; rewrote the follow-up as a standalone question (1 model call)",
+      "name": "memory",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 2,
+         "path": "pkg/__init__.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 1,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is defined in ",
+      "type": "token"
+     },
+     {
+      "content": "pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "memory",
+       "retrieval",
+       "mentor"
+      ],
+      "citations": [
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer"
+      ],
+      "model_calls": 2,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Used 1 earlier turn(s) of this conversation.",
+       "Searched with the follow-up rewritten as: What does Signer.sign do?",
+       "Agents that ran: memory -> retrieval -> mentor."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor"
+      ],
+      "type": "done"
+     }
+    ]
+   ],
+   "prompts": "54b790c53aafbf0a9cd7954521fb7f3c3762adc6241e529919ca4ec98a5b1eb2"
+  },
+  "q0": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "d117998a985ad02418bcbd44c770df2c16b88306d9e57fb7f5f96beb346d5646"
+  },
+  "q1": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 2 files",
+     "count": 2,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "16e33d1b585aab06ce6d0e7829276dce420bf81bf44d15f0fe846135690b6069"
+  },
+  "q2": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "c45583d93f0d157be007ddf005b2ff3aa79f323254227c9573667aebf6036cd8"
+  },
+  "q3": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "f0d68897ae79e9f05f23e6472f59f4159506f3964c436e34b6395d5709fcdcc7"
+  },
+  "q4": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "a2b9834185e99d151625adaa60f371afa41d8b746fea7be7f97fcbbb5da73bf8"
+  },
+  "q5": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 5 files",
+     "count": 5,
+     "files": [
+      {
+       "end_line": 2,
+       "path": "pkg/__init__.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer",
+      "pkg/encoding.py (lines 1-5) | import base64",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "25d0058960a0a3cd9c3987697a5d6df7cd1d5c9960a91f32c9a9de2bdbeaa741"
+  },
+  "q6": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "a58818ce8e2e9fe52076d620f0e72e0a9de5738ae5a5b25212a09872a5e9f064"
+  },
+  "q7": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "01b501a04b6f8408561f1fec5bede738d01c6bef68d489c3a63ced796c2205a7"
+  },
+  "q8": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "9c91fb705777e17eee598c2da32a21323a60ddf8947c3d87e3b3139186e3f36b"
+  },
+  "q9": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 7,
+       "path": "pkg/signer.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor"
+     ],
+     "type": "done"
+    }
+   ],
+   "prompts": "c67ac415f5c31ca35a3d96dbdc5321b421eaa26769219378a7d66b21326035ac"
+  }
+ },
+ "verifier-on-good": {
+  "follow-up": {
+   "calls": 3,
+   "events": [
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "turns_used": 0
+      },
+      "detail": "no earlier turns in this conversation",
+      "name": "memory",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/timed.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 0,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "failed": 0,
+       "identifiers_checked": 1,
+       "passed": 1,
+       "total": 1
+      },
+      "detail": "checked 1 citation(s): 1 passed, 0 failed",
+      "name": "verifier",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is defined in ",
+      "type": "token"
+     },
+     {
+      "content": "pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "retrieval",
+       "mentor",
+       "verifier"
+      ],
+      "citations": [
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+      ],
+      "model_calls": 1,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Agents that ran: retrieval -> mentor -> verifier.",
+       "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "type": "done",
+      "verification": {
+       "failed": 0,
+       "identifiers_checked": 1,
+       "items": [
+        {
+         "citation": "pkg/signer.py (lines 6-7)",
+         "identifiers_checked": 1,
+         "in_prompt": true,
+         "ok": true,
+         "reasons": []
+        }
+       ],
+       "passed": 1,
+       "total": 1
+      }
+     }
+    ],
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "rewrote_follow_up": true,
+       "turns_used": 1
+      },
+      "detail": "used 1 earlier turn(s) of this conversation; rewrote the follow-up as a standalone question (1 model call)",
+      "name": "memory",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 2,
+         "path": "pkg/__init__.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 1,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "failed": 0,
+       "identifiers_checked": 1,
+       "passed": 1,
+       "total": 1
+      },
+      "detail": "checked 1 citation(s): 1 passed, 0 failed",
+      "name": "verifier",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is defined in ",
+      "type": "token"
+     },
+     {
+      "content": "pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "memory",
+       "retrieval",
+       "mentor",
+       "verifier"
+      ],
+      "citations": [
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer"
+      ],
+      "model_calls": 2,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Used 1 earlier turn(s) of this conversation.",
+       "Searched with the follow-up rewritten as: What does Signer.sign do?",
+       "Agents that ran: memory -> retrieval -> mentor -> verifier.",
+       "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "type": "done",
+      "verification": {
+       "failed": 0,
+       "identifiers_checked": 1,
+       "items": [
+        {
+         "citation": "pkg/signer.py (lines 6-7)",
+         "identifiers_checked": 1,
+         "in_prompt": true,
+         "ok": true,
+         "reasons": []
+        }
+       ],
+       "passed": 1,
+       "total": 1
+      }
+     }
+    ]
+   ],
+   "prompts": "54b790c53aafbf0a9cd7954521fb7f3c3762adc6241e529919ca4ec98a5b1eb2"
+  },
+  "q0": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "d117998a985ad02418bcbd44c770df2c16b88306d9e57fb7f5f96beb346d5646"
+  },
+  "q1": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 2 files",
+     "count": 2,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "16e33d1b585aab06ce6d0e7829276dce420bf81bf44d15f0fe846135690b6069"
+  },
+  "q2": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "c45583d93f0d157be007ddf005b2ff3aa79f323254227c9573667aebf6036cd8"
+  },
+  "q3": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": false,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "f0d68897ae79e9f05f23e6472f59f4159506f3964c436e34b6395d5709fcdcc7"
+  },
+  "q4": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "a2b9834185e99d151625adaa60f371afa41d8b746fea7be7f97fcbbb5da73bf8"
+  },
+  "q5": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 5 files",
+     "count": 5,
+     "files": [
+      {
+       "end_line": 2,
+       "path": "pkg/__init__.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer",
+      "pkg/encoding.py (lines 1-5) | import base64",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "25d0058960a0a3cd9c3987697a5d6df7cd1d5c9960a91f32c9a9de2bdbeaa741"
+  },
+  "q6": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": false,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "a58818ce8e2e9fe52076d620f0e72e0a9de5738ae5a5b25212a09872a5e9f064"
+  },
+  "q7": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": false,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "01b501a04b6f8408561f1fec5bede738d01c6bef68d489c3a63ced796c2205a7"
+  },
+  "q8": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": false,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "9c91fb705777e17eee598c2da32a21323a60ddf8947c3d87e3b3139186e3f36b"
+  },
+  "q9": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 7,
+       "path": "pkg/signer.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "passed": 1,
+      "total": 1
+     },
+     "detail": "checked 1 citation(s): 1 passed, 0 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is defined in ",
+     "type": "token"
+    },
+    {
+     "content": "pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 1 citation(s): 1 passed, 0 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 0,
+      "identifiers_checked": 1,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 1,
+        "in_prompt": true,
+        "ok": true,
+        "reasons": []
+       }
+      ],
+      "passed": 1,
+      "total": 1
+     }
+    }
+   ],
+   "prompts": "c67ac415f5c31ca35a3d96dbdc5321b421eaa26769219378a7d66b21326035ac"
+  }
+ },
+ "verifier-on-hard-failure": {
+  "follow-up": {
+   "calls": 3,
+   "events": [
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "turns_used": 0
+      },
+      "detail": "no earlier turns in this conversation",
+      "name": "memory",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 9,
+         "path": "pkg/timed.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 0,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "failed": 2,
+       "identifiers_checked": 2,
+       "passed": 0,
+       "total": 2
+      },
+      "detail": "checked 2 citation(s): 0 passed, 2 failed",
+      "name": "verifier",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is in pkg/signer.py ",
+      "type": "token"
+     },
+     {
+      "content": "(lines 6-7). See pkg/missing.py ",
+      "type": "token"
+     },
+     {
+      "content": "(lines 1-2) and `nowhere` ",
+      "type": "token"
+     },
+     {
+      "content": "at pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "retrieval",
+       "mentor",
+       "verifier"
+      ],
+      "citations": [
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+      ],
+      "model_calls": 1,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Agents that ran: retrieval -> mentor -> verifier.",
+       "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "type": "done",
+      "verification": {
+       "failed": 2,
+       "identifiers_checked": 2,
+       "items": [
+        {
+         "citation": "pkg/signer.py (lines 6-7)",
+         "identifiers_checked": 2,
+         "in_prompt": true,
+         "ok": false,
+         "reasons": [
+          "identifier_missing:nowhere"
+         ]
+        },
+        {
+         "citation": "pkg/missing.py (lines 1-2)",
+         "identifiers_checked": 0,
+         "in_prompt": false,
+         "ok": false,
+         "reasons": [
+          "file_missing"
+         ]
+        }
+       ],
+       "passed": 0,
+       "total": 2
+      }
+     }
+    ],
+    [
+     {
+      "content": "Retrieving context...",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "stage": "retrieving",
+      "type": "status"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "rewrote_follow_up": true,
+       "turns_used": 1
+      },
+      "detail": "used 1 earlier turn(s) of this conversation; rewrote the follow-up as a standalone question (1 model call)",
+      "name": "memory",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Found 3 files",
+      "count": 3,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       }
+      ],
+      "stage": "retrieved",
+      "type": "status"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "fallback": false,
+       "files": [
+        {
+         "end_line": 9,
+         "path": "pkg/serializer.py",
+         "start_line": 8
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/serializer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 12,
+         "path": "pkg/signer.py",
+         "start_line": 1
+        },
+        {
+         "end_line": 7,
+         "path": "pkg/signer.py",
+         "start_line": 6
+        },
+        {
+         "end_line": 2,
+         "path": "pkg/__init__.py",
+         "start_line": 1
+        }
+       ],
+       "snippets": 5
+      },
+      "detail": "read 5 code snippet(s)",
+      "name": "retrieval",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "facts": 0
+      },
+      "detail": "no structural answer for this question",
+      "name": "analyst",
+      "status": "skipped",
+      "type": "agent"
+     },
+     {
+      "calls": 1,
+      "data": {
+       "facts": false,
+       "history_turns": 1,
+       "snippets": 5
+      },
+      "detail": "wrote the answer from the retrieved snippets",
+      "name": "mentor",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "calls": 0,
+      "data": {
+       "failed": 2,
+       "identifiers_checked": 2,
+       "passed": 0,
+       "total": 2
+      },
+      "detail": "checked 2 citation(s): 0 passed, 2 failed",
+      "name": "verifier",
+      "status": "ran",
+      "type": "agent"
+     },
+     {
+      "content": "Streaming answer...",
+      "stage": "answering",
+      "type": "status"
+     },
+     {
+      "content": "`sign` is in pkg/signer.py ",
+      "type": "token"
+     },
+     {
+      "content": "(lines 6-7). See pkg/missing.py ",
+      "type": "token"
+     },
+     {
+      "content": "(lines 1-2) and `nowhere` ",
+      "type": "token"
+     },
+     {
+      "content": "at pkg/signer.py (lines 6-7).",
+      "type": "token"
+     },
+     {
+      "agents_used": [
+       "memory",
+       "retrieval",
+       "mentor",
+       "verifier"
+      ],
+      "citations": [
+       "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+       "pkg/serializer.py (lines 1-12) | import json",
+       "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+       "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+       "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer"
+      ],
+      "model_calls": 2,
+      "reasoning_steps": [
+       "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+       "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+       "Analyst: no structural answer for this question.",
+       "Used 1 earlier turn(s) of this conversation.",
+       "Searched with the follow-up rewritten as: What does Signer.sign do?",
+       "Agents that ran: memory -> retrieval -> mentor -> verifier.",
+       "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+      ],
+      "retrieval_note": "",
+      "route": [
+       "memory",
+       "retrieval",
+       "analyst",
+       "mentor",
+       "verifier"
+      ],
+      "type": "done",
+      "verification": {
+       "failed": 2,
+       "identifiers_checked": 2,
+       "items": [
+        {
+         "citation": "pkg/signer.py (lines 6-7)",
+         "identifiers_checked": 2,
+         "in_prompt": true,
+         "ok": false,
+         "reasons": [
+          "identifier_missing:nowhere"
+         ]
+        },
+        {
+         "citation": "pkg/missing.py (lines 1-2)",
+         "identifiers_checked": 0,
+         "in_prompt": false,
+         "ok": false,
+         "reasons": [
+          "file_missing"
+         ]
+        }
+       ],
+       "passed": 0,
+       "total": 2
+      }
+     }
+    ]
+   ],
+   "prompts": "6a8dbb4952955e6ad8983c39b2c1036ac7bf2858243ff28a380b133156358809"
+  },
+  "q0": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "d117998a985ad02418bcbd44c770df2c16b88306d9e57fb7f5f96beb346d5646"
+  },
+  "q1": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 2 files",
+     "count": 2,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "16e33d1b585aab06ce6d0e7829276dce420bf81bf44d15f0fe846135690b6069"
+  },
+  "q2": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "c45583d93f0d157be007ddf005b2ff3aa79f323254227c9573667aebf6036cd8"
+  },
+  "q3": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "f0d68897ae79e9f05f23e6472f59f4159506f3964c436e34b6395d5709fcdcc7"
+  },
+  "q4": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 6,
+       "path": "pkg/exc.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 6,
+        "path": "pkg/exc.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/exc.py (lines 1-6) | class BadSignature(Exception):     pass",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "a2b9834185e99d151625adaa60f371afa41d8b746fea7be7f97fcbbb5da73bf8"
+  },
+  "q5": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 5 files",
+     "count": 5,
+     "files": [
+      {
+       "end_line": 2,
+       "path": "pkg/__init__.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 2,
+        "path": "pkg/__init__.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/__init__.py (lines 1-2) | from .signer import Signer from .serializer import Serializer",
+      "pkg/encoding.py (lines 1-5) | import base64",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "25d0058960a0a3cd9c3987697a5d6df7cd1d5c9960a91f32c9a9de2bdbeaa741"
+  },
+  "q6": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "a58818ce8e2e9fe52076d620f0e72e0a9de5738ae5a5b25212a09872a5e9f064"
+  },
+  "q7": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "01b501a04b6f8408561f1fec5bede738d01c6bef68d489c3a63ced796c2205a7"
+  },
+  "q8": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 4 files",
+     "count": 4,
+     "files": [
+      {
+       "end_line": 5,
+       "path": "pkg/encoding.py",
+       "start_line": 4
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 11
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 9
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 5,
+        "path": "pkg/encoding.py",
+        "start_line": 4
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 11
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 9
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/encoding.py (lines 4-5) | def want_bytes(s):     return s if isinstance(s, bytes) else s.encode()",
+      "pkg/serializer.py (lines 11-12) | def loads(self, s):         return json.loads(Signer().unsign(want_bytes(s)))",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/timed.py (lines 6-9) | def unsign(self, value, max_age=None):         if max_age is not None and max_age < 0:",
+      "pkg/signer.py (lines 9-12) | def unsign(self, value):         if not value.endswith(b'.sig'):"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "9c91fb705777e17eee598c2da32a21323a60ddf8947c3d87e3b3139186e3f36b"
+  },
+  "q9": {
+   "calls": 1,
+   "events": [
+    {
+     "content": "Retrieving context...",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "stage": "retrieving",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "turns_used": 0
+     },
+     "detail": "no earlier turns in this conversation",
+     "name": "memory",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "content": "Found 3 files",
+     "count": 3,
+     "files": [
+      {
+       "end_line": 12,
+       "path": "pkg/signer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 7,
+       "path": "pkg/signer.py",
+       "start_line": 6
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/serializer.py",
+       "start_line": 8
+      },
+      {
+       "end_line": 12,
+       "path": "pkg/serializer.py",
+       "start_line": 1
+      },
+      {
+       "end_line": 9,
+       "path": "pkg/timed.py",
+       "start_line": 1
+      }
+     ],
+     "stage": "retrieved",
+     "type": "status"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "fallback": false,
+      "files": [
+       {
+        "end_line": 12,
+        "path": "pkg/signer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 7,
+        "path": "pkg/signer.py",
+        "start_line": 6
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/serializer.py",
+        "start_line": 8
+       },
+       {
+        "end_line": 12,
+        "path": "pkg/serializer.py",
+        "start_line": 1
+       },
+       {
+        "end_line": 9,
+        "path": "pkg/timed.py",
+        "start_line": 1
+       }
+      ],
+      "snippets": 5
+     },
+     "detail": "read 5 code snippet(s)",
+     "name": "retrieval",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "facts": 0
+     },
+     "detail": "no structural answer for this question",
+     "name": "analyst",
+     "status": "skipped",
+     "type": "agent"
+    },
+    {
+     "calls": 1,
+     "data": {
+      "facts": false,
+      "history_turns": 0,
+      "snippets": 5
+     },
+     "detail": "wrote the answer from the retrieved snippets",
+     "name": "mentor",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "calls": 0,
+     "data": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "passed": 0,
+      "total": 2
+     },
+     "detail": "checked 2 citation(s): 0 passed, 2 failed",
+     "name": "verifier",
+     "status": "ran",
+     "type": "agent"
+    },
+    {
+     "content": "Streaming answer...",
+     "stage": "answering",
+     "type": "status"
+    },
+    {
+     "content": "`sign` is in pkg/signer.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 6-7). See pkg/missing.py ",
+     "type": "token"
+    },
+    {
+     "content": "(lines 1-2) and `nowhere` ",
+     "type": "token"
+    },
+    {
+     "content": "at pkg/signer.py (lines 6-7).",
+     "type": "token"
+    },
+    {
+     "agents_used": [
+      "retrieval",
+      "mentor",
+      "verifier"
+     ],
+     "citations": [
+      "pkg/signer.py (lines 1-12) | from .encoding import want_bytes from .exc import BadSignature",
+      "pkg/signer.py (lines 6-7) | def sign(self, value):         return want_bytes(value) + b'.sig'",
+      "pkg/serializer.py (lines 8-9) | def dumps(self, obj):         return Signer().sign(json.dumps(obj))",
+      "pkg/serializer.py (lines 1-12) | import json",
+      "pkg/timed.py (lines 1-9) | from .exc import BadTimeSignature from .signer import Signer"
+     ],
+     "model_calls": 1,
+     "reasoning_steps": [
+      "Agents mode: memory -> retrieval -> analyst -> mentor -> verifier (a fixed route; no planner).",
+      "Retrieved 5 code snippet(s), cited as 5 citation(s).",
+      "Analyst: no structural answer for this question.",
+      "Agents that ran: retrieval -> mentor -> verifier.",
+      "Verifier: checked 2 citation(s): 0 passed, 2 failed."
+     ],
+     "retrieval_note": "",
+     "route": [
+      "memory",
+      "retrieval",
+      "analyst",
+      "mentor",
+      "verifier"
+     ],
+     "type": "done",
+     "verification": {
+      "failed": 2,
+      "identifiers_checked": 2,
+      "items": [
+       {
+        "citation": "pkg/signer.py (lines 6-7)",
+        "identifiers_checked": 2,
+        "in_prompt": true,
+        "ok": false,
+        "reasons": [
+         "identifier_missing:nowhere"
+        ]
+       },
+       {
+        "citation": "pkg/missing.py (lines 1-2)",
+        "identifiers_checked": 0,
+        "in_prompt": false,
+        "ok": false,
+        "reasons": [
+         "file_missing"
+        ]
+       }
+      ],
+      "passed": 0,
+      "total": 2
+     }
+    }
+   ],
+   "prompts": "c67ac415f5c31ca35a3d96dbdc5321b421eaa26769219378a7d66b21326035ac"
+  }
+ }
+}

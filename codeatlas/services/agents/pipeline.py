@@ -113,8 +113,11 @@ class AgentsPipeline:
             return verify_answer(answer, root, snippets)
 
     @staticmethod
-    def verifier_event(report: VerificationReport | None, ms: float) -> dict:
-        """Counts only; which citations failed and why is in the done event's report."""
+    def verifier_event(report: VerificationReport | None, ms: float, attempt: int = 1) -> dict:
+        """Counts only; which citations failed and why is in the done event's report.
+
+        `attempt` is 2 only for the check of a retried answer, and is then the one extra key.
+        """
         if report is None:
             return agent_event("verifier", SKIPPED, "the repository's files are not available to check against", ms)
         data = {
@@ -123,6 +126,8 @@ class AgentsPipeline:
             "failed": report.failed,
             "identifiers_checked": report.identifiers_checked,
         }
+        if attempt > 1:
+            data["attempt"] = attempt
         return agent_event("verifier", RAN, report.detail(), ms, 0, data)
 
     # ---- mentor ----
@@ -131,6 +136,12 @@ class AgentsPipeline:
         result = self._orchestrator.answer_from(question, retrieved, repo_id, history=history_text, facts=facts)
         calls = 1 if (retrieved.snippets or facts) else 0
         return MentorOutcome(result.answer, result.citations, result.note, calls)
+
+    @staticmethod
+    def retry_mentor_event(outcome: MentorOutcome, hard_failed: int, ms: float) -> dict:
+        """The mentor's second turn on the verifier-to-mentor edge. A count and fixed words only."""
+        detail = f"asked again once, naming {hard_failed} citation(s) that point at nothing"
+        return agent_event("mentor", RAN, detail, ms, outcome.calls, {"attempt": 2, "hard_failures": hard_failed})
 
     @staticmethod
     def mentor_event(outcome: MentorOutcome, retrieved: GroundedAnswer, has_facts: bool, turns: int, ms: float) -> dict:
