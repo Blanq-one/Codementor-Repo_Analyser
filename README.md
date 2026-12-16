@@ -2,8 +2,6 @@
 
 CodeMentor AI answers natural-language questions about a public Git repository. It indexes the code with Tree-sitter, retrieves the most relevant files and functions, and has a language model answer from them with citations back to the source files.
 
-It is a small project with measured but narrow evaluation (see [Results](#results) and [Limitations](#limitations)). It is not presented as production ready.
-
 *Formerly named CodeAtlas: the Python package and the environment variables still use that name (`codeatlas/`, `CODEATLAS_*`).*
 
 ## Live demo
