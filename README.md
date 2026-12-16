@@ -1,16 +1,17 @@
 # CodeMentor AI
 
-CodeMentor AI answers natural-language questions about a public Git repository. It indexes the code with Tree-sitter, retrieves the most relevant files and functions, and has a language model answer from them with citations back to the source files.
+CodeMentor AI is a multi-agent assistant that answers natural-language questions about a public Git repository. It indexes the code with Tree-sitter into function-level records, retrieves the most relevant files and functions with hybrid search, and has a language model answer from them with citations back to the source lines. Four chat modes trade cost against structure, from one search and one model call to a planner-driven pipeline, and a live agent trace shows what each step did.
 
 *Formerly named CodeAtlas: the Python package and the environment variables still use that name (`codeatlas/`, `CODEATLAS_*`).*
 
-## Live demo
+**Live demo: https://codemento-ai.vercel.app/**
 
-https://codemento-ai.vercel.app/
+- **Hybrid retrieval, with a measured gain.** FAISS candidates fused with a BM25 index. The default `hash` configuration (structured records, BM25 fusion on) scores MRR@10 0.5763 on holdout2 and 0.6900 on holdout3, against 0.3956 and 0.5517 for the previous default (whole records, no fusion). That change moved the record format as well as fusion, so the gain is not fusion alone. 20 questions per set, two Python libraries.
+- **A call graph checked against Python's `ast`.** On 49 structural questions the graph scored precision 1.000 and recall 0.967 against Python's own parser. Python files only.
+- **One model call per question in the default path.** A follow-up that leans on earlier turns adds one more call, to rewrite the question first.
+- **CI with a per-repository retrieval gate.** The retrieval-eval workflow fails if MRR@10 or recall@20 drops below the recorded values on either repository's 20-question sets. It uses no model key.
 
-The hosted demo runs with the `cloudflare` embedding provider, so retrieval there is semantic. This is the maintainer's deployment setting: it is not recorded in this repository, which only contains the provider and a proposal for its settings (`docs/RESULTS.md`, "Proposal: Render settings for the semantic provider"). When that provider's daily allowance is used up, or a repository is over its document cap, questions are answered from the keyword (hash) index and the visitor is shown a note.
-
-The demo runs on a free tier, so the first request after an idle period can be slow, and a restart clears the stored indexes: if the session-expired message appears, index the repository again.
+New here? Start with [docs/START_HERE.md](docs/START_HERE.md): what to read first, where the evidence lives, and a table of contents of the measurement log.
 
 ## How it works
 
@@ -21,44 +22,69 @@ flowchart LR
     P --> R[Records]
     R --> H[Hash index<br/>+ BM25]
     R --> C[Cloudflare index<br/>optional]
-    Q[Question] --> S[Search + keyword rerank]
+    Q[Question] --> S[Hybrid search + keyword rerank]
     H --> S
     C --> S
     S --> M[Language model]
     M --> A[Answer with citations]
     P --> G[Python call graph<br/>structural analysis]
-    G -.deep mode.-> M
+    G -.agents and deep modes.-> M
 ```
 
-- **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files).
-- **Retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
-- **Answering** has three paths, chosen by `CODEATLAS_CHAT_MODE` and the request's `mode` (a fourth, `agents`, is opt-in and described in `.env.example`):
-  - `legacy` (the code default): the path that the recorded measurements describe. One keyword/vector search with no model call, then one model call; a follow-up that leans on earlier turns costs one extra call to rewrite the question first. The server sends a status event and the retrieved file list before the model is asked, and types the finished answer out in four-word chunks, so it is not token-streamed from the model.
-  - `grounded` (opt-in): one search and one model call whose tokens are streamed to the browser.
-  - `deep` (per request): a LangGraph pipeline in which a planner model call chooses up to six steps from retrieval, analyst, mentor and memory (falling back to retrieval then mentor), with each step sent as it finishes.
-- **Structural analysis**: a deterministic call graph built from Tree-sitter, used by the analyst agent in deep mode.
+- **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files). Tree-sitter turns each file into records for the file and for each function in it.
+- **Hybrid retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
+- **Semantic index (opt-in)**: with `CODEATLAS_EMBEDDING_PROVIDER=cloudflare`, repositories also get a Cloudflare Workers AI embedding index. Every such repository also gets a hash index, and when the semantic one is unavailable (the daily allowance is used up, or the repository is over its document cap, default 600) the question is answered from the keyword (hash) index and the visitor is shown a note.
+- **Structural analysis**: a deterministic call graph built from Tree-sitter, used by the analyst agent in the agents and deep modes.
+- **A corrective-retrieval retry was tested offline and dropped**: no relevance signal separated the questions where retrieval missed from the ones where it hit (the exploration is recorded on the `retrieval-signals` branch and is not in `docs/RESULTS.md` on this branch).
 
-## Features and their scope
+### Chat modes
 
-| Feature | Scope |
+`CODEATLAS_CHAT_MODE` sets the server's mode; a request can ask for `deep` on any server.
+
+| Mode | Select with | Model calls per question | Use when |
+|---|---|---|---|
+| `legacy` (default) | `CODEATLAS_CHAT_MODE=legacy`, or leave it unset | 1; a follow-up that leans on earlier turns adds 1 (the rewrite) | You want the path the recorded measurements describe. The status event and the retrieved file list are sent before the model is asked, and the finished answer is typed out in four-word chunks |
+| `grounded` | `CODEATLAS_CHAT_MODE=grounded` | 1, plus the rewrite on a follow-up | You want the model's own tokens streamed to the browser |
+| `agents` | `CODEATLAS_CHAT_MODE=agents` | 1, plus the rewrite on a follow-up | You want the live agent trace and call-graph facts for structural questions. A deterministic router, below |
+| `deep` | per request (`mode: deep`) | A planner call plus the steps it plans (several) | A question that needs a planned multi-step answer, at the highest cost of the four |
+
+- **Agents mode** is a deterministic router, not a model: the route is the same list for every question, memory, retrieval, analyst, mentor. Each step decides for itself whether it has anything to add. Memory contributes only when the conversation has earlier turns, retrieval is a search with no summary call, the analyst contributes only when the call graph found something (no model call), and the mentor is the one model call, over exactly the snippets whose citations are returned. A step with nothing to add is reported as skipped.
+- **Citation verifier (optional)**: `CODEATLAS_CITATION_VERIFIER=on` adds a step to agents mode that makes no model call. For each citation in the answer it checks that the file exists under the repository root, that the line range lies inside the file, and that the names in the citation's own sentence appear in those lines. It flags and never rewrites. Off by default.
+- **Deep mode** is planner-driven: a planner model call chooses up to six steps from retrieval, analyst, mentor and memory (falling back to retrieval then mentor), with each step sent as it finishes.
+- **Live agent trace**: in agents and deep modes the chat shows each step as it runs, with its name, status and a short detail made of counts and file locations, never the question or the code.
+
+### Caching
+
+| What | Where it lives | Behaviour |
+|---|---|---|
+| Index cache | on disk, in the index folders (`CODEATLAS_INDEX_DIR`; the semantic index has its own) | Reuses an index when the same URL is indexed again at the same commit |
+| BM25 cache | in process | One lexical index per repository index, capped with least-recently-used eviction (`CODEATLAS_BM25_MAX_INDEXES`) |
+| Overview-brief cache | in process | Up to 16 briefs per process, least recently used dropped first, each valid only while the repository's files are unchanged |
+| Repository state store | on disk, under `CODEATLAS_STATE_DIR` | The parsed repository and import graph for each indexed repository |
+| Chat memory | in server memory | Per browser chat and repository, at most 4 turns, expiring after 30 minutes idle |
+
+There is **no answer cache**: every question calls the model.
+
+## Features
+
+| Feature | Notes |
 |---|---|
-| Ask about a repository, with citations that open the cited lines | Answers are only as good as the retrieved snippets; see Limitations |
-| Retrieval over files and functions | Default embedder is `hash`, a hashed bag of words, **not semantic**. Semantic search needs an opt-in provider (`cloudflare`, `fastembed`, `sentence`) and is not available for every repository: `cloudflare` has a per-repository document cap (default 600) and a daily allowance |
-| Call graph and "who calls / who imports / where is it defined" | **Python files only**; other languages in a repository are ignored by the call graph. Calls on values whose type is unknown are not resolved |
-| Deep analysis (planner plus up to four agents) | Opt-in per request. The default mode does not use it |
-| Chat memory for follow-ups | Kept in server memory, per browser chat and repository, for at most 4 turns, expiring after 30 minutes idle; lost on restart |
+| Ask about a repository, with citations that open the cited lines | Cited files are the retrieved snippets the model was shown |
+| Retrieval over files and functions | Default embedder is `hash`, a hashed bag of words; semantic search needs an opt-in provider (`cloudflare`, `fastembed`, `sentence`) |
+| Call graph and "who calls / who imports / where is it defined" | Python files |
+| Deep analysis (planner plus up to four agents) | Per request |
 | Index cache | Reuses an index when the same URL is indexed again at the same commit |
 | Admin endpoints (`/explain`, `/search`, `/generate-code`, `POST /dependencies`, `/metrics`, and the API docs routes `/docs`, `/redoc`, `/openapi.json`) | Need an `X-API-Key` header equal to `CODEATLAS_API_KEY`; the endpoints the website uses do not |
 | Prometheus metrics and Grafana dashboards | Local stack in `docker-compose.monitoring.yml`; the retrieval gauges come from committed eval files, not live traffic ([docs/MONITORING.md](docs/MONITORING.md)) |
-| Overview brief | **Off by default in code** (`CODEATLAS_OVERVIEW_BRIEF=off`). See below |
+| Overview brief | Off by default in code (`CODEATLAS_OVERVIEW_BRIEF=off`). See below |
 
 ### Overview brief (off by default)
 
-For questions about a repository as a whole ("what does this project do?"), the brief adds a short description built without a model call: a file tree, the most-imported files, dependency names and the README's opening. When on, such a question keeps only its top 2 code snippets. It is off unless `CODEATLAS_OVERVIEW_BRIEF=on`. It was scored only on which files reach the prompt; **whether answers are better, worse or the same with it has not been tested.** Details: `docs/RESULTS.md`, "Evaluation: the overview brief".
+For questions about a repository as a whole ("what does this project do?"), the brief adds a short description built without a model call: a file tree, the most-imported files, dependency names and the README's opening. When on, such a question keeps only its top 2 code snippets. It is off unless `CODEATLAS_OVERVIEW_BRIEF=on`. It was scored only on which files reach the prompt; its effect on answers is part of the graded run that is pending. Details: `docs/RESULTS.md`, "Evaluation: the overview brief".
 
 ## Results
 
-**These are small fixed question sets, not live accuracy.** Source: [eval/benchmarks.json](eval/benchmarks.json), generated by `scripts/build_benchmarks.py` from the files in `eval/results/`; the full history with commands and commits is [docs/RESULTS.md](docs/RESULTS.md).
+Recorded results on fixed question sets, not live accuracy. Source: [eval/benchmarks.json](eval/benchmarks.json), generated by `scripts/build_benchmarks.py` from the files in `eval/results/`; the full history with commands and commits is [docs/RESULTS.md](docs/RESULTS.md).
 
 ### Retrieval
 
@@ -73,14 +99,15 @@ Questions: 20 per set, over two Python repositories, itsdangerous (`672971d66a2e
 
 The embedder is `hash` (a hashed bag of words, 384 dimensions) in the left column and Cloudflare Workers AI `@cf/baai/bge-small-en-v1.5` in the right. The original held-out split is not shown because it was reused across many runs. The two columns are not an embedder-only comparison: they also differ in record format (structured against whole), BM25 fusion (on against off) and embed clipping (none against 2,000 characters). With 20 questions, one question is 0.05 of a hit rate.
 
+The gain from the previous `hash` default (whole records, no BM25 fusion) to the current one is MRR@10 0.3956 to 0.5763 on holdout2 and 0.5517 to 0.6900 on holdout3 (`eval/benchmarks.json`, `experiments.splits_compared`). The change bundled structured records with BM25 fusion, so it does not isolate fusion.
+
 ### Structural analysis
 
-The call graph's answers to 49 structural questions (24 itsdangerous, 25 flask) were compared with Python's own `ast` on the same pinned commits: precision 1.000, recall 0.967. Two Python libraries by the same authors, with questions chosen by hand, is a small, narrow sample. Reproduce with `python scripts/structural_eval.py`. See `eval/results/structural/README.md`.
+The call graph's answers to 49 structural questions (24 itsdangerous, 25 flask) were compared with Python's own `ast` on the same pinned commits: precision 1.000, recall 0.967. Two Python libraries by the same authors, with questions chosen by hand, is a narrow sample. Reproduce with `python scripts/structural_eval.py`. See `eval/results/structural/README.md`.
 
-### What is not measured
+### Answer quality
 
-- **Answer quality is checked only by weak string tests**: `scripts/answer_smoke.py` asks 15 questions (`eval/answer_smoke_questions.json`) and checks whether the expected file is cited and whether a short phrase appears. No judge model, no check that an answer is correct or complete. It costs real tokens and is not part of CI.
-- End-to-end latency is not benchmarked; it depends on the model provider.
+Answer quality: graded run pending. The only answer checks recorded so far are string tests: `scripts/answer_smoke.py` asks 15 questions (`eval/answer_smoke_questions.json`) and checks whether the expected file is cited and whether a short phrase appears. It has no judge model and does not check that an answer is correct or complete. It costs real tokens and is not part of CI. End-to-end latency is not benchmarked; it depends on the model provider.
 
 ## Run it locally
 
@@ -138,8 +165,6 @@ docker compose -f docker-compose.monitoring.yml up --build
 
 **`CODEATLAS_API_KEY` is required**: Prometheus reads `/metrics` with it, and compose refuses to start without it. Prometheus is on `http://localhost:9090` and Grafana on `http://localhost:3000` (first login `admin` / `admin`; this port collides with the frontend dev server). This compose file also passes no model key; see [docs/MONITORING.md](docs/MONITORING.md).
 
-Commands in this section were checked against the files they use (requirements, Dockerfile, compose files, `package.json`, workflows). The Docker and monitoring commands, `npm ci` and `npm run dev` have not been run as part of writing this README.
-
 ## Configuration
 
 Copy [.env.example](.env.example); every setting is documented there and a malformed numeric, true/false or retrieval setting stops the app at startup (`CODEATLAS_AUTH_ENABLED` and `CODEATLAS_INDEX_CACHE` accept only `true` or `false`). An unrecognised `CODEATLAS_LLM_PROVIDER` does not stop the app. The ones that matter, with their code defaults (`codeatlas/utils/config.py`):
@@ -152,6 +177,7 @@ Copy [.env.example](.env.example); every setting is documented there and a malfo
 | `CODEATLAS_EMBEDDING_PROVIDER` | `hash` | `hash`, `sentence`, `fastembed` or `cloudflare` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | unset | Only for the `cloudflare` provider |
 | `CODEATLAS_CHAT_MODE` | `legacy` | `legacy`, `grounded` or `agents` |
+| `CODEATLAS_CITATION_VERIFIER` | `off` | `on` or `off`; only the `agents` mode reads it |
 | `CODEATLAS_OVERVIEW_BRIEF` | `off` | `on` or `off` |
 | `CODEATLAS_AUTH_ENABLED` | `true` | Admin endpoints need `CODEATLAS_API_KEY` |
 | `CODEATLAS_API_KEY` | unset | Value of the `X-API-Key` header for admin endpoints |
@@ -179,7 +205,7 @@ Workflows in `.github/workflows/`: backend, frontend and retrieval-eval run on p
 - [retrieval-eval.yml](.github/workflows/retrieval-eval.yml): fails if MRR@10 or recall@20 on the two 20-question sets (`--split all`) drops below the values recorded in `docs/RESULTS.md`, per repository. It uses no model key and is a required check only if branch protection says so.
 - [mirror.yml](.github/workflows/mirror.yml): mirrors every push, branch and tag to a second repository.
 
-The unit tests use fake providers; a guard test fails if one reaches a real provider. Answer quality is not covered by them, only by the weak string tests described above.
+The unit tests use fake providers; a guard test fails if one reaches a real provider.
 
 ## Repository layout
 
@@ -187,10 +213,10 @@ The unit tests use fake providers; a guard test fails if one reaches a real prov
 codeatlas/            Backend: app/, controllers/, services/ (agents, retrieval, qa, parsing, ...), observability/
 codementor-ui/        Next.js frontend
 eval/                 Question sets (questions/), recorded results (results/), benchmarks.json
-scripts/              Eval, benchmark and probe scripts
+scripts/              Eval, benchmark and probe scripts (see scripts/README.md)
 tests/                Unit and route tests
 ops/                  Prometheus config and Grafana dashboards
-docs/                 RESULTS.md (measurement log), MONITORING.md
+docs/                 START_HERE.md, RESULTS.md (measurement log), MONITORING.md
 .github/workflows/    CI
 Dockerfile            Image (copies README.md, so it must stay at the root)
 docker-compose.yml, docker-compose.monitoring.yml
@@ -199,15 +225,16 @@ requirements.txt, requirements-fastembed.txt (optional)
 
 ## Limitations
 
-- Answer quality is unmeasured beyond weak string tests; do not read the retrieval numbers as answer accuracy.
-- The call graph covers Python only, resolves only what imports and scope make certain, and misses some calls (recall 0.967 on the sample above).
-- The default `hash` embedder is not semantic. Semantic search is opt-in, not available for every repository, and bounded by a daily allowance.
-- Evaluation covers two Python libraries and small question sets; results may not carry over to other languages or larger repositories.
-- The default answering path is not token-streamed.
-- Chat history lives in server memory and is lost on restart.
-- The overview brief is off by default, and its effect on answers is untested.
-- Deep mode's planner-driven pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
-
-## License
-
-There is no license yet. No `LICENSE` file is in this repository, so no permission to use, copy or distribute the code is granted beyond what GitHub's terms allow.
+- **Answer quality: graded run pending.** Do not read the retrieval numbers as answer accuracy; the string tests described above do not measure it.
+- **Retrieval figures** cover two Python libraries and 20-question sets whose subjects were chosen by hand. One question is 0.05 of a hit rate, holdout2 and holdout3 disagree with one another, the original held-out split is omitted because it was reused, and the `hash` and `cloudflare` columns differ in more than the embedder. Results may not carry over to other languages or larger repositories.
+- **The hybrid-retrieval gain** is measured for a change that bundled structured records with BM25 fusion, so it is not attributable to fusion alone.
+- **The call graph** covers Python only, resolves only what imports and scope make certain (calls on values whose type is unknown are not resolved), and misses some calls (recall 0.967 on the 49-question sample above); other languages in a repository are ignored by it.
+- **The default `hash` embedder is not semantic.** Semantic search is opt-in, not available for every repository (the `cloudflare` provider has a per-repository document cap, default 600, and a daily allowance), and the hosted demo's embedding provider is the maintainer's deployment setting, not recorded in this repository.
+- **The hosted demo** runs on a free tier: the first request after an idle period can be slow, and a restart clears the stored indexes. If the session-expired message appears, index the repository again.
+- **Streaming:** the default (`legacy`) and `agents` answers are not token-streamed; the finished answer is typed out in four-word chunks.
+- **State is per process.** Chat history and the overview-brief cache live in server memory and are lost on restart or not shared between workers.
+- **Agents mode and the citation verifier** are opt-in and off by default. The verifier checks that a citation matches the repository, not that the answer is true, and it has been measured only on answers a script wrote, not on a model's.
+- **Deep mode** costs the most model calls of the four modes; its planner-driven pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
+- **The overview brief** is off by default and was scored only on which files reach the prompt.
+- **The corrective-retrieval result** above is recorded on the `retrieval-signals` branch only.
+- **Commands in "Run it locally"** were checked against the files they use (requirements, Dockerfile, compose files, `package.json`, workflows). The Docker and monitoring commands, `npm ci` and `npm run dev` have not been run as part of writing this README.
