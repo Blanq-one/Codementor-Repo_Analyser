@@ -53,6 +53,13 @@ def _per_kind(kinds: tuple[str, ...], value) -> str:
     return "+".join(f"{kind}:{answer}" for kind, answer in rendered)
 
 
+def _feedback_edges(config: AppConfig) -> str:
+    """ "off", or "on" with the two narrower settings, which only matter while the master is on."""
+    if config.feedback_edges != "on":
+        return "off"
+    return f"on (verifier={config.feedback_edge_verifier}, retrieval={config.feedback_edge_retrieval})"
+
+
 def effective_settings_line(config: AppConfig) -> str:
     """The settings line, as one string, so a test can read it without a log handler."""
     kinds = index_kinds(config)
@@ -68,6 +75,7 @@ def effective_settings_line(config: AppConfig) -> str:
         f"chat_mode={config.chat_mode}, "
         f"overview_brief={config.overview_brief}, "
         f"citation_verifier={config.citation_verifier}, "
+        f"feedback_edges={_feedback_edges(config)}, "
         f"llm_model={config.llm_model}, "
         f"reasoning_effort={config.llm_reasoning_effort or UNSET} (sent for this model: {will_be_sent})"
     )

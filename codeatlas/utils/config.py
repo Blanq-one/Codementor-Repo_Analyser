@@ -72,6 +72,15 @@ CITATION_VERIFIER_OFF = "off"
 CITATION_VERIFIER_ON = "on"
 CITATION_VERIFIER_MODES = (CITATION_VERIFIER_OFF, CITATION_VERIFIER_ON)
 
+# CODEATLAS_FEEDBACK_EDGES: bounded feedback edges between the agents of the `agents` chat mode
+# (codeatlas/services/agents/feedback.py). Exactly two words; "off" is the default and leaves every
+# event and every prompt as it was. CODEATLAS_FEEDBACK_EDGE_VERIFIER and
+# CODEATLAS_FEEDBACK_EDGE_RETRIEVAL narrow the master setting to one edge each; they are read only
+# while the master is "on" and default to "on", so the master alone enables both edges.
+FEEDBACK_EDGES_OFF = "off"
+FEEDBACK_EDGES_ON = "on"
+FEEDBACK_EDGES_MODES = (FEEDBACK_EDGES_OFF, FEEDBACK_EDGES_ON)
+
 
 CLOUDFLARE_ACCOUNT_ID_ENV = "CLOUDFLARE_ACCOUNT_ID"
 CLOUDFLARE_API_TOKEN_ENV = "CLOUDFLARE_API_TOKEN"
@@ -213,6 +222,13 @@ class AppConfig:
     # "off" or "on". Only the "agents" chat mode reads it; with it off that mode sends no
     # verification data at all.
     citation_verifier: str = CITATION_VERIFIER_OFF
+    # "off" or "on"; the master switch for the feedback edges of the "agents" chat mode. The two
+    # narrower settings below are read only while this is "on".
+    feedback_edges: str = FEEDBACK_EDGES_OFF
+    # Edge A, verifier -> mentor. "on" or "off"; default "on" so the master alone enables it.
+    feedback_edge_verifier: str = FEEDBACK_EDGES_ON
+    # Edge B, answer -> retriever. Same shape; no behaviour is attached to it yet.
+    feedback_edge_retrieval: str = FEEDBACK_EDGES_ON
     # Settings below apply only when embedding_provider == "fastembed". That provider runs a real
     # transformer on CPU, which is far slower per document than the hash embedder, so it indexes one
     # document at a time, embeds only the first 3,000 characters of each, and gets its own time
@@ -371,6 +387,31 @@ def _citation_verifier(name: str) -> str:
     return validate_citation_verifier(raw)
 
 
+def unknown_feedback_edges_message(name: str, value: str, default: str) -> str:
+    return (
+        f"Unknown {name} setting {value!r}. Set {name} to one of: "
+        f"{', '.join(FEEDBACK_EDGES_MODES)}, or leave it unset for {default}."
+    )
+
+
+def validate_feedback_edges(
+    value: str, name: str = "CODEATLAS_FEEDBACK_EDGES", default: str = FEEDBACK_EDGES_OFF
+) -> str:
+    """The setting, normalized to "off" or "on"; anything else raises ValueError so the app does not start."""
+    normalized = value.strip().lower()
+    if normalized not in FEEDBACK_EDGES_MODES:
+        raise ValueError(unknown_feedback_edges_message(name, value, default))
+    return normalized
+
+
+def _feedback_edges(name: str, default: str = FEEDBACK_EDGES_OFF) -> str:
+    """A feedback-edge setting; unset or blank is `default`. A typo is never read as unset."""
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return validate_feedback_edges(raw, name, default)
+
+
 def validate_embedding_provider(provider: str) -> str:
     """The provider name, normalized; a name that is not a known provider raises ValueError."""
     normalized = provider.strip().lower()
@@ -450,6 +491,9 @@ def load_config() -> AppConfig:
         chat_mode=validate_chat_mode(os.getenv("CODEATLAS_CHAT_MODE", LEGACY)),
         overview_brief=_overview_brief("CODEATLAS_OVERVIEW_BRIEF"),
         citation_verifier=_citation_verifier("CODEATLAS_CITATION_VERIFIER"),
+        feedback_edges=_feedback_edges("CODEATLAS_FEEDBACK_EDGES"),
+        feedback_edge_verifier=_feedback_edges("CODEATLAS_FEEDBACK_EDGE_VERIFIER", FEEDBACK_EDGES_ON),
+        feedback_edge_retrieval=_feedback_edges("CODEATLAS_FEEDBACK_EDGE_RETRIEVAL", FEEDBACK_EDGES_ON),
         fastembed_model=os.getenv("CODEATLAS_FASTEMBED_MODEL", DEFAULT_FASTEMBED_MODEL),
         fastembed_batch_size=int(os.getenv("CODEATLAS_FASTEMBED_BATCH_SIZE", str(DEFAULT_FASTEMBED_BATCH_SIZE))),
         fastembed_max_chars=int(os.getenv("CODEATLAS_FASTEMBED_MAX_CHARS", "3000")),

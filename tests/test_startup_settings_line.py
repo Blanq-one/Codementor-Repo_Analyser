@@ -48,6 +48,10 @@ FIELDS_READ = {
     "overview_brief",
     # "off" or "on", validated at load; added deliberately with the setting it reports.
     "citation_verifier",
+    # "off" or "on", validated at load; the two narrower settings are read only while it is "on".
+    "feedback_edges",
+    "feedback_edge_verifier",
+    "feedback_edge_retrieval",
     "llm_model",
     "llm_reasoning_effort",
     # Read by reasoning_effort_kwargs, which decides the "sent for this model" answer.
@@ -70,11 +74,11 @@ class Recorder:
 # ---------- what it says ----------
 
 
-def test_the_line_names_all_seven_settings() -> None:
+def test_the_line_names_all_eight_settings() -> None:
     assert effective_settings_line(CONFIG) == (
         f"{PREFIX} embedding_provider=hash, record_format=structured, bm25=on, "
-        "chat_mode=legacy, overview_brief=off, citation_verifier=off, llm_model=openai/gpt-oss-20b, "
-        "reasoning_effort=unset (sent for this model: no)"
+        "chat_mode=legacy, overview_brief=off, citation_verifier=off, feedback_edges=off, "
+        "llm_model=openai/gpt-oss-20b, reasoning_effort=unset (sent for this model: no)"
     )
 
 
@@ -89,7 +93,7 @@ def test_the_defaults_in_the_line_are_the_defaults_in_the_config() -> None:
 
 def test_an_overview_brief_that_is_on_says_on() -> None:
     line = effective_settings_line(replace(CONFIG, overview_brief=OVERVIEW_BRIEF_ON))
-    assert "chat_mode=legacy, overview_brief=on, citation_verifier=off, llm_model=" in line
+    assert "chat_mode=legacy, overview_brief=on, citation_verifier=off, feedback_edges=off, llm_model=" in line
 
 
 def test_grounded_mode_and_whole_records_are_reported_as_what_they_are() -> None:
@@ -211,6 +215,8 @@ CONFIGS_READ_FROM = [
     replace(CONFIG, llm_reasoning_effort="high"),
     replace(CONFIG, embedding_provider="cloudflare"),
     replace(CONFIG, embedding_provider="cloudflare", llm_reasoning_effort="high"),
+    # The two narrower feedback settings are read only while the master is on.
+    replace(CONFIG, feedback_edges="on"),
 ]
 
 
