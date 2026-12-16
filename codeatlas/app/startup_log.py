@@ -54,10 +54,10 @@ def _per_kind(kinds: tuple[str, ...], value) -> str:
 
 
 def _feedback_edges(config: AppConfig) -> str:
-    """ "off", or "on" with the two narrower settings, which only matter while the master is on."""
+    """ "off", or "on" with the narrower setting, which only matters while the master is on."""
     if config.feedback_edges != "on":
         return "off"
-    return f"on (verifier={config.feedback_edge_verifier}, retrieval={config.feedback_edge_retrieval})"
+    return f"on (verifier={config.feedback_edge_verifier})"
 
 
 def effective_settings_line(config: AppConfig) -> str:

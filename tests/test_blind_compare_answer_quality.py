@@ -522,7 +522,7 @@ def test_the_feedback_settings_are_arm_settings_and_are_validated():
     assert bc.ARM_SETTINGS["CODEATLAS_FEEDBACK_EDGE_VERIFIER"] == "feedback_edge_verifier"
     config = _config({"CODEATLAS_FEEDBACK_EDGES": "on", "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "off"})
     assert (config.feedback_edges, config.feedback_edge_verifier) == ("on", "off")
-    for var in ("CODEATLAS_FEEDBACK_EDGES", "CODEATLAS_FEEDBACK_EDGE_VERIFIER", "CODEATLAS_FEEDBACK_EDGE_RETRIEVAL"):
+    for var in ("CODEATLAS_FEEDBACK_EDGES", "CODEATLAS_FEEDBACK_EDGE_VERIFIER"):
         with pytest.raises(SystemExit, match=var):
             _config({var: "true"})
 
@@ -551,7 +551,6 @@ def test_a_server_environment_states_the_feedback_settings_and_drops_leftovers(m
     monkeypatch.setenv("CODEATLAS_FEEDBACK_EDGE_VERIFIER", "off")
     env = bc.server_env(bc.ANSWER_QUALITY_ARMS["agents-verifier"], tmp_path / "a")
     assert env["CODEATLAS_FEEDBACK_EDGES"] == "off" and env["CODEATLAS_FEEDBACK_EDGE_VERIFIER"] == "on"
-    assert env["CODEATLAS_FEEDBACK_EDGE_RETRIEVAL"] == "on"
     assert bc.server_env(bc.ANSWER_QUALITY_ARMS["agents-edges"], tmp_path / "b")["CODEATLAS_FEEDBACK_EDGES"] == "on"
 
 

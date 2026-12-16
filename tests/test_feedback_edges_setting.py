@@ -13,17 +13,17 @@ from codeatlas.utils.config import (
     validate_feedback_edges,
 )
 
-NAMES = ("CODEATLAS_FEEDBACK_EDGES", "CODEATLAS_FEEDBACK_EDGE_VERIFIER", "CODEATLAS_FEEDBACK_EDGE_RETRIEVAL")
-FIELDS = ("feedback_edges", "feedback_edge_verifier", "feedback_edge_retrieval")
+NAMES = ("CODEATLAS_FEEDBACK_EDGES", "CODEATLAS_FEEDBACK_EDGE_VERIFIER")
+FIELDS = ("feedback_edges", "feedback_edge_verifier")
 
 
 def test_the_defaults_are_off_for_the_master_and_on_for_the_narrower_two(monkeypatch) -> None:
     for name in NAMES:
         monkeypatch.delenv(name, raising=False)
     fields = AppConfig.__dataclass_fields__
-    assert [fields[f].default for f in FIELDS] == [FEEDBACK_EDGES_OFF, FEEDBACK_EDGES_ON, FEEDBACK_EDGES_ON]
+    assert [fields[f].default for f in FIELDS] == [FEEDBACK_EDGES_OFF, FEEDBACK_EDGES_ON]
     config = load_config()
-    assert [getattr(config, f) for f in FIELDS] == ["off", "on", "on"]
+    assert [getattr(config, f) for f in FIELDS] == ["off", "on"]
 
 
 @pytest.mark.parametrize("name,field", list(zip(NAMES, FIELDS, strict=True)))
@@ -67,5 +67,5 @@ def test_the_startup_line_reports_the_master_and_only_then_the_narrower_two() ->
         auth_enabled=False,
     )
     assert "feedback_edges=off, " in effective_settings_line(replace(base, feedback_edge_verifier="off"))
-    on = effective_settings_line(replace(base, feedback_edges="on", feedback_edge_retrieval="off"))
-    assert "feedback_edges=on (verifier=on, retrieval=off), " in on
+    on = effective_settings_line(replace(base, feedback_edges="on", feedback_edge_verifier="off"))
+    assert "feedback_edges=on (verifier=off), " in on

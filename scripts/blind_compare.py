@@ -100,14 +100,12 @@ ARM_SETTINGS = {
     "CODEATLAS_CITATION_VERIFIER": "citation_verifier",
     "CODEATLAS_FEEDBACK_EDGES": "feedback_edges",
     "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "feedback_edge_verifier",
-    "CODEATLAS_FEEDBACK_EDGE_RETRIEVAL": "feedback_edge_retrieval",
 }
 
 # What each feedback setting reads as when an arm says nothing: the defaults `load_config` has.
 FEEDBACK_DEFAULTS = {
     "CODEATLAS_FEEDBACK_EDGES": "off",
     "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "on",
-    "CODEATLAS_FEEDBACK_EDGE_RETRIEVAL": "on",
 }
 
 # The commits every question is asked at. Read from `structural_eval` so there is one list.

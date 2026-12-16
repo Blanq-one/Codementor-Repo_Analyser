@@ -74,9 +74,9 @@ CITATION_VERIFIER_MODES = (CITATION_VERIFIER_OFF, CITATION_VERIFIER_ON)
 
 # CODEATLAS_FEEDBACK_EDGES: bounded feedback edges between the agents of the `agents` chat mode
 # (codeatlas/services/agents/feedback.py). Exactly two words; "off" is the default and leaves every
-# event and every prompt as it was. CODEATLAS_FEEDBACK_EDGE_VERIFIER and
-# CODEATLAS_FEEDBACK_EDGE_RETRIEVAL narrow the master setting to one edge each; they are read only
-# while the master is "on" and default to "on", so the master alone enables both edges.
+# event and every prompt as it was. CODEATLAS_FEEDBACK_EDGE_VERIFIER narrows the master setting to
+# the verifier edge; it is read only while the master is "on" and defaults to "on", so the master
+# alone enables the edge.
 FEEDBACK_EDGES_OFF = "off"
 FEEDBACK_EDGES_ON = "on"
 FEEDBACK_EDGES_MODES = (FEEDBACK_EDGES_OFF, FEEDBACK_EDGES_ON)
@@ -227,8 +227,6 @@ class AppConfig:
     feedback_edges: str = FEEDBACK_EDGES_OFF
     # Edge A, verifier -> mentor. "on" or "off"; default "on" so the master alone enables it.
     feedback_edge_verifier: str = FEEDBACK_EDGES_ON
-    # Edge B, answer -> retriever. Same shape; no behaviour is attached to it yet.
-    feedback_edge_retrieval: str = FEEDBACK_EDGES_ON
     # Settings below apply only when embedding_provider == "fastembed". That provider runs a real
     # transformer on CPU, which is far slower per document than the hash embedder, so it indexes one
     # document at a time, embeds only the first 3,000 characters of each, and gets its own time
@@ -493,7 +491,6 @@ def load_config() -> AppConfig:
         citation_verifier=_citation_verifier("CODEATLAS_CITATION_VERIFIER"),
         feedback_edges=_feedback_edges("CODEATLAS_FEEDBACK_EDGES"),
         feedback_edge_verifier=_feedback_edges("CODEATLAS_FEEDBACK_EDGE_VERIFIER", FEEDBACK_EDGES_ON),
-        feedback_edge_retrieval=_feedback_edges("CODEATLAS_FEEDBACK_EDGE_RETRIEVAL", FEEDBACK_EDGES_ON),
         fastembed_model=os.getenv("CODEATLAS_FASTEMBED_MODEL", DEFAULT_FASTEMBED_MODEL),
         fastembed_batch_size=int(os.getenv("CODEATLAS_FASTEMBED_BATCH_SIZE", str(DEFAULT_FASTEMBED_BATCH_SIZE))),
         fastembed_max_chars=int(os.getenv("CODEATLAS_FASTEMBED_MAX_CHARS", "3000")),

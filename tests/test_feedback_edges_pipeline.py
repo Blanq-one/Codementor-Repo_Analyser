@@ -89,7 +89,7 @@ def test_with_the_master_off_every_event_and_prompt_equals_the_recording(tmp_pat
 @pytest.mark.parametrize(
     "changes",
     [
-        {"feedback_edges": "off", "feedback_edge_verifier": "on", "feedback_edge_retrieval": "on"},
+        {"feedback_edges": "off", "feedback_edge_verifier": "on"},
         {"feedback_edges": "off", "feedback_edge_verifier": "off"},
     ],
 )

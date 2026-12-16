@@ -51,7 +51,6 @@ FIELDS_READ = {
     # "off" or "on", validated at load; the two narrower settings are read only while it is "on".
     "feedback_edges",
     "feedback_edge_verifier",
-    "feedback_edge_retrieval",
     "llm_model",
     "llm_reasoning_effort",
     # Read by reasoning_effort_kwargs, which decides the "sent for this model" answer.
