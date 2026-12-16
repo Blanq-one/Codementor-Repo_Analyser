@@ -20,6 +20,24 @@ holdout2 and holdout3 - the script records:
 
 A *miss* in the sense of the signal analysis is "no expected file in the top 5", which is a
 near miss or an absent one.
+
+**The decision rule** (fixed here, before any fresh set is scored; constants `ADOPT_SET`,
+`OTHER_SETS`, `MAX_TRIGGER_RATE`, `MOST`, functions `kill_verdict` and `decide`):
+
+* *Kill.* A signal is one detector rule (a signal at one threshold). If, on the pooled
+  exploration, no single detector rule that fires on at most 25% of questions catches **more than
+  half** of the misses, the corrective retry is not built and the work stops. A union of two
+  rules is reported but does not count: it is picked from hundreds of unions on 80 questions.
+* *Adopt* a signal-triggered corrective retry only if **all** of these hold, scored with the
+  retry on and off over the same questions: (1) on holdout4 (20 fresh questions) both hit@5 and
+  MRR@10 are **strictly higher** with the retry; (2) on dev, held-out, holdout2 and holdout3 neither
+  hit@5 nor MRR@10 is lower with the retry; (3) the trigger fires on **at most 25%** of the
+  questions of every one of those five sets. Anything else is "do not adopt".
+
+    python scripts/eval_retrieval_signals.py decide --baseline OFF.json --retry ON.json
+
+Both files are `{"sets": {"dev": {"n": 20, "hit@5": 0.9, "mrr@10": 0.74, "triggered": 4}, ...}}`
+(`triggered` is read from the retry file). Exit status 0 means adopt, 1 means do not.
 """
 
 from __future__ import annotations
@@ -732,6 +750,7 @@ def explore(records: list[QuestionRecord]) -> dict:
             for r in misses
         ],  # fmt: skip
         "cloudflare_recorded": recorded_cloudflare(),
+        "kill": kill_verdict(table),
     }
 
 
@@ -779,6 +798,11 @@ def print_exploration(ex: dict, status: list[dict]) -> None:
             f"{c['set']:<10}{c['record_format']:<12}{c['n']:>4}{c['hit@5']:>8.3f}{c['misses']:>8}"
             f"{c['near_misses']:>6}{c['absent']:>8}"
         )
+    k = ex["kill"]
+    print(
+        f"\nkill condition ({k['needed']}): best single rule is {k['best_rule']} with recall {k['best_recall']}, "
+        f"precision {k['best_precision']}, rate {k['best_rate']} -> {'KILL' if k['kill'] else 'not killed'}"
+    )
     print("\nthe misses, one per line: set id status | id_match kw_cover overlap5 overlap20 top_fusion files")
     for m in ex["misses"]:
         idm = "-" if m["id_match"] is None else f"{m['id_match']:.2f}"
@@ -786,6 +810,68 @@ def print_exploration(ex: dict, status: list[dict]) -> None:
             f"  {m['set']:<9}{m['id']:<14}{m['status']:<10}| {idm:>5} {m['kw_cover'] or 0:.2f} {m['overlap5']:.1f} "
             f"{m['overlap20']:.2f} {m['top_fusion'] or 0:.4f} {m['top5_files']}"
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# The decision rule. Written and committed before holdout4 exists; see the module docstring.
+# ---------------------------------------------------------------------------------------------
+
+ADOPT_SET = "holdout4"
+OTHER_SETS = ("dev", "heldout", "holdout2", "holdout3")
+MAX_TRIGGER_RATE = TRIGGER_CAP  # at most 25% of a set's questions
+MOST = 0.5  # "most misses": strictly more than this share of them
+_EPS = 1e-9
+
+
+def kill_verdict(detectors: list[dict]) -> dict:
+    """Kill if no single detector rule inside the trigger cap catches most of the misses."""
+    inside = [d for d in detectors if d["rate"] <= MAX_TRIGGER_RATE and d["recall"] is not None]
+    best = max(inside, key=lambda d: (d["recall"], d["precision"] or 0.0), default=None)
+    killed = best is None or best["recall"] <= MOST
+    return {
+        "kill": killed,
+        "best_rule": None if best is None else f"{best['signal']} {best['rule']}",
+        "best_recall": None if best is None else best["recall"],
+        "best_precision": None if best is None else best["precision"],
+        "best_rate": None if best is None else best["rate"],
+        "needed": f"recall above {MOST} at a trigger rate of at most {MAX_TRIGGER_RATE}",
+    }
+
+
+def decide(baseline: dict, retry: dict) -> dict:
+    """Adopt or not, from the retry-off and retry-on metrics of each set. Every failed condition is listed."""
+    reasons: list[str] = []
+    off, on = baseline["sets"], retry["sets"]
+    for name in (ADOPT_SET, *OTHER_SETS):
+        for source, label in ((off, "baseline"), (on, "retry")):
+            if name not in source:
+                raise ValueError(f"the {label} file has no set {name!r}")
+    for metric in ("hit@5", "mrr@10"):
+        if not on[ADOPT_SET][metric] > off[ADOPT_SET][metric] + _EPS:
+            reasons.append(f"{ADOPT_SET} {metric} did not rise: {off[ADOPT_SET][metric]} -> {on[ADOPT_SET][metric]}")
+    for name in OTHER_SETS:
+        for metric in ("hit@5", "mrr@10"):
+            if on[name][metric] < off[name][metric] - _EPS:
+                reasons.append(f"{name} {metric} fell: {off[name][metric]} -> {on[name][metric]}")
+    for name in (ADOPT_SET, *OTHER_SETS):
+        rate = on[name]["triggered"] / on[name]["n"]
+        if rate > MAX_TRIGGER_RATE + _EPS:
+            reasons.append(f"{name} trigger rate {rate:.3f} is above {MAX_TRIGGER_RATE}")
+    return {"adopt": not reasons, "reasons": reasons}
+
+
+def run_decide(args) -> int:
+    try:
+        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+        retry = json.loads(args.retry.read_text(encoding="utf-8"))
+        verdict = decide(baseline, retry)
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"cannot decide: {exc}")
+        return 2
+    print("ADOPT" if verdict["adopt"] else "DO NOT ADOPT")
+    for reason in verdict["reasons"]:
+        print(f"  - {reason}")
+    return 0 if verdict["adopt"] else 1
 
 
 def _commit() -> str:
@@ -800,6 +886,12 @@ def _commit() -> str:
 
 
 def main() -> int:
+    if len(sys.argv) > 1 and sys.argv[1] == "decide":
+        parser = argparse.ArgumentParser(prog="eval_retrieval_signals.py decide")
+        parser.add_argument("decide")
+        parser.add_argument("--baseline", type=Path, required=True)
+        parser.add_argument("--retry", type=Path, required=True)
+        return run_decide(parser.parse_args())
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     parser.add_argument("--json", type=Path, help="write every question's record here")

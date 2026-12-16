@@ -224,3 +224,67 @@ def test_recorded_cloudflare_counts_misses_near_misses_and_absent(tmp_path):
     )
     assert rows[0]["misses"] == 4 and rows[0]["near_misses"] == 3 and rows[0]["absent"] == 1
     assert rows[1]["misses"] == 2 and rows[1]["near_misses"] == 2 and rows[1]["absent"] == 0
+
+
+def _detector_rows(*rows):
+    return [
+        {"signal": "s", "rule": f"r{i}", "rate": r, "recall": rec, "precision": 0.3} for i, (r, rec) in enumerate(rows)
+    ]
+
+
+def test_kill_verdict_needs_most_misses_inside_the_cap():
+    # Recall 0.64 but over the cap does not count; 0.5 is not "most"; above half inside the cap is.
+    assert script.kill_verdict(_detector_rows((0.38, 0.64), (0.2, 0.5)))["kill"]
+    assert not script.kill_verdict(_detector_rows((0.38, 0.64), (0.25, 0.57)))["kill"]
+    assert script.kill_verdict([])["kill"]
+
+
+def _sets(**changes):
+    base = {
+        n: {"n": 20, "hit@5": 0.8, "mrr@10": 0.7, "triggered": 4}
+        for n in ("dev", "heldout", "holdout2", "holdout3", "holdout4")
+    }
+    for name, change in changes.items():
+        base[name] = {**base[name], **change}
+    return {"sets": base}
+
+
+def test_decide_adopts_only_when_every_condition_holds():
+    off = _sets()
+    assert script.decide(off, _sets(holdout4={"hit@5": 0.85, "mrr@10": 0.72}))["adopt"]
+
+
+def test_decide_refuses_each_failed_condition():
+    off = _sets()
+    up = {"hit@5": 0.85, "mrr@10": 0.72}
+    flat = script.decide(off, _sets(holdout4={"hit@5": 0.85}))  # mrr@10 unchanged on holdout4
+    assert not flat["adopt"] and "holdout4 mrr@10 did not rise" in flat["reasons"][0]
+    fell = script.decide(off, _sets(holdout4=up, holdout2={"mrr@10": 0.69}))
+    assert not fell["adopt"] and "holdout2 mrr@10 fell" in fell["reasons"][0]
+    busy = script.decide(off, _sets(holdout4={**up, "triggered": 6}))
+    assert not busy["adopt"] and "trigger rate 0.300" in busy["reasons"][0]
+    five_of_twenty = script.decide(off, _sets(holdout4={**up, "triggered": 5}))
+    assert five_of_twenty["adopt"]
+
+
+def test_decide_rejects_a_file_missing_a_set():
+    import pytest
+
+    off = _sets()
+    del off["sets"]["holdout4"]
+    with pytest.raises(ValueError, match="holdout4"):
+        script.decide(off, _sets())
+
+
+def test_decide_command_exit_status(tmp_path, monkeypatch, capsys):
+    import json
+
+    off, on = tmp_path / "off.json", tmp_path / "on.json"
+    off.write_text(json.dumps(_sets()))
+    on.write_text(json.dumps(_sets(holdout4={"hit@5": 0.85, "mrr@10": 0.72})))
+    monkeypatch.setattr("sys.argv", ["x", "decide", "--baseline", str(off), "--retry", str(on)])
+    assert script.main() == 0 and "ADOPT" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", ["x", "decide", "--baseline", str(off), "--retry", str(off)])
+    assert script.main() == 1 and "DO NOT ADOPT" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", ["x", "decide", "--baseline", str(off), "--retry", str(tmp_path / "none.json")])
+    assert script.main() == 2
