@@ -233,3 +233,32 @@ def test_the_hard_failures_are_unchanged_by_it(nested) -> None:
     assert result("`Outer` is in pkg/missing.py (lines 4-4).", nested).reasons == (FILE_MISSING,)
     assert result("`Outer` is in pkg/nested.py (lines 4-400).", nested).reasons == (RANGE_OUTSIDE_FILE,)
     assert result("`Outer` is in pkg/nested.py (lines 5-4).", nested).reasons == (RANGE_INVALID,)
+
+
+# ---------- hard failures: the ones that point at nothing ----------
+
+
+def test_a_missing_file_and_both_bad_ranges_are_hard(root) -> None:
+    for text in ("See src/nowhere.py (lines 1-2).", "See src/signer.py (lines 9-40).", "src/signer.py (lines 5-3)"):
+        report = verify_answer(text, root)
+        assert report.hard_failed == 1 and report.hard_failures[0].hard
+
+
+def test_an_identifier_only_failure_is_never_hard(root) -> None:
+    report = verify_answer("`nonexistent_name` is in src/signer.py (lines 3-5).", root)
+    assert report.failed == 1 and reasons(report)[0][0].startswith(IDENTIFIER_MISSING)
+    assert report.hard_failed == 0 and report.hard_failures == ()
+
+
+def test_hard_failures_keep_the_answers_order_and_exclude_passes(root) -> None:
+    answer = "Ok: src/signer.py (lines 3-5). Bad: src/gone.py (lines 1-2). Also `zzz` in src/other.py (lines 1-2)."
+    report = verify_answer(answer, root)
+    assert report.total == 3 and report.failed == 2
+    assert [item.citation for item in report.hard_failures] == ["src/gone.py (lines 1-2)"]
+
+
+def test_the_hard_flag_is_not_part_of_the_reports_dict(root) -> None:
+    """The done event's verification shape is unchanged by the predicate."""
+    report = verify_answer("See src/nowhere.py (lines 1-2).", root)
+    assert set(report.as_dict()) == {"total", "passed", "failed", "identifiers_checked", "items"}
+    assert set(report.items[0].as_dict()) == {"citation", "ok", "reasons", "identifiers_checked", "in_prompt"}
