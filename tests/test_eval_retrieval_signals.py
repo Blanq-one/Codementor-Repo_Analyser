@@ -158,3 +158,69 @@ def test_signals_for_reads_composition_fusion_and_identifiers():
     )
     assert tests.all_tests and tests.top5_test_files == 5 and not tests.one_file
     assert tests.id_match == 0.0 and tests.top_fusion is None and tests.fusion_gap is None
+
+
+def _sig(**kw):
+    base = dict(
+        identifiers=[], identifiers_found=[], id_match=None, kw_cover=1.0, overlap5=1.0, overlap20=1.0,
+        top_fusion=0.03, fusion_gap=0.01, top5_files=3, top5_test_files=0, all_tests=False, one_file=False,
+    )  # fmt: skip
+    return script.Signals(**{**base, **kw})
+
+
+def _rec(set_name, status, expected=("a.py",), paths=(), texts=None, question="q"):
+    cands = [script.Candidate(i, p, f"r{i}", "function", 1, 2, i, i, i, 0.03) for i, p in enumerate(paths, start=1)]
+    return script.QuestionRecord(
+        set=set_name, id="x", repo="r", question=question, expected=list(expected), status=status, hit_rank=None,
+        rr=0.0, candidates=cands, vector_pool=[], bm25_pool=[], fused_unit_scores=[], texts=texts,
+    )  # fmt: skip
+
+
+def test_score_detector_precision_recall_rate_and_near_miss_split():
+    records = [
+        _rec("dev", script.HIT), _rec("dev", script.NEAR_MISS), _rec("h2", script.MISS), _rec("h2", script.HIT),
+    ]  # fmt: skip
+    sigs = [_sig(kw_cover=0.9), _sig(kw_cover=0.1), _sig(kw_cover=0.2), _sig(kw_cover=0.3)]
+    det = script.Detector("kw", "<0.5", script._below(lambda s: s.kw_cover, 0.5))
+    row = script.score_detector(det, records, sigs)
+    assert (row["fired"], row["tp"], row["rate"]) == (3, 2, 0.75)
+    assert row["precision"] == 0.667 and row["recall"] == 1.0
+    assert (row["caught_near"], row["caught_absent"]) == (1, 1)
+    assert row["rate_by_set"] == {"dev": 0.5, "h2": 1.0} and not row["under_cap"]
+
+
+def test_an_abstaining_signal_never_fires():
+    det = script.Detector("id", "<1", script._below(lambda s: s.id_match, 1.0))
+    assert not det.fires(_sig(id_match=None)) and det.fires(_sig(id_match=0.5))
+
+
+def test_promotion_moves_a_candidate_holding_the_identifier_into_the_top_five():
+    paths = ["a.py", "b.py", "c.py", "d.py", "e.py", "f.py"]
+    texts = ["x", "x", "x", "x", "x", "def verify_signature(): pass"]
+    near = _rec("dev", script.NEAR_MISS, expected=("f.py",), paths=paths, texts=texts, question="verify_signature?")
+    quiet = _rec("dev", script.HIT, expected=("a.py",), paths=paths, texts=texts, question="no names here")
+    sigs = [
+        _sig(identifiers=["verify_signature"], id_match=0.0),
+        _sig(),
+    ]
+    out = script.promotion_experiment([near, quiet], sigs)
+    assert out["all"]["near_misses_fixed"] == 1 and out["all"]["hits_broken"] == 0
+    assert out["fired"]["near_misses_fixed"] == 1
+    # A question whose identifiers are all already in the top five is left alone when only firing ones move.
+    held = [_sig(identifiers=["verify_signature"], id_match=1.0), _sig()]
+    assert script.promotion_experiment([near, quiet], held)["fired"]["near_misses_fixed"] == 0
+
+
+def test_recorded_cloudflare_counts_misses_near_misses_and_absent(tmp_path):
+    flat = tmp_path / "flat.json"
+    flat.write_text('{"overall": {"current": {"questions": 20, "hit@5": 0.8, "recall@20": 0.95}}}')
+    results = tmp_path / "results.json"
+    results.write_text(
+        '{"results": [{"repos": {"a": {"questions": 10, "orderings": {"keyword": {"hit@5": 0.9, "recall@20": 1.0}}},'
+        ' "b": {"questions": 10, "orderings": {"keyword": {"hit@5": 0.9, "recall@20": 1.0}}}}}]}'
+    )
+    rows = script.recorded_cloudflare(
+        [("s", "whole", flat, "overall.current"), ("t", "whole", results, "results.keyword")]
+    )
+    assert rows[0]["misses"] == 4 and rows[0]["near_misses"] == 3 and rows[0]["absent"] == 1
+    assert rows[1]["misses"] == 2 and rows[1]["near_misses"] == 2 and rows[1]["absent"] == 0

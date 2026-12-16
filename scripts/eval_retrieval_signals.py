@@ -506,6 +506,288 @@ def _pair(hit, miss) -> str:
     return f"{f(hit)} / {f(miss)}"
 
 
+# ---------------------------------------------------------------------------------------------
+# Exploration, on the four sets pooled. Everything below is read off the same 80 questions the
+# thresholds are looked at on, so a threshold that does well here is in-sample by construction.
+# ---------------------------------------------------------------------------------------------
+
+TRIGGER_CAP = 0.25  # the most questions a detector may fire on, as a share, to be worth a retry
+
+
+@dataclass
+class Detector:
+    signal: str
+    rule: str
+    fires: object  # Callable[[Signals], bool]; an abstaining signal does not fire
+
+
+def _below(pick, limit):
+    def fires(s: Signals) -> bool:
+        value = pick(s)
+        return value is not None and value < limit
+
+    return fires
+
+
+def _quantile(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return ordered[min(int(share * len(ordered)), len(ordered) - 1)]
+
+
+def build_detectors(sigs: list[Signals]) -> list[Detector]:
+    """Every signal at a spread of thresholds. A fusion threshold is a pooled quantile, so it is
+    named by the share of questions it would fire on and the value it comes to."""
+    found = [
+        Detector("id_match", "no identifier found (==0)", _below(lambda s: s.id_match, 1e-9)),
+        Detector("id_match", "under half found (<0.5)", _below(lambda s: s.id_match, 0.5)),
+        Detector("id_match", "any identifier missing (<1)", _below(lambda s: s.id_match, 1.0)),
+    ]
+    found += [Detector("kw_cover", f"<{t}", _below(lambda s: s.kw_cover, t)) for t in (0.4, 0.5, 0.6, 0.7, 0.8)]
+    found += [Detector("overlap@5", f"<{t}", _below(lambda s: s.overlap5, t)) for t in (0.2, 0.4, 0.6)]
+    found += [Detector("overlap@20", f"<{t}", _below(lambda s: s.overlap20, t)) for t in (0.1, 0.2, 0.3, 0.4)]
+    for label, pick in (("top_fusion", lambda s: s.top_fusion), ("fusion_gap", lambda s: s.fusion_gap)):
+        values = [pick(s) for s in sigs if pick(s) is not None]
+        for share in (0.1, 0.2, 0.3, 0.4, 0.5):
+            if values:
+                limit = _quantile(values, share)
+                found.append(Detector(label, f"<{limit:.4f} (lowest {int(share * 100)}%)", _below(pick, limit)))
+    found += [
+        Detector("composition", "all top 5 one file", lambda s: s.one_file),
+        Detector("composition", "all top 5 test files", lambda s: s.all_tests),
+        Detector("composition", "one file or all tests", lambda s: s.one_file or s.all_tests),
+    ]
+    return found
+
+
+def score_detector(det: Detector, records: list[QuestionRecord], sigs: list[Signals]) -> dict:
+    """Precision and recall for 'no expected file in the top 5', and the trigger rate per set."""
+    fired = [det.fires(s) for s in sigs]
+    miss = [r.status != HIT for r in records]
+    tp = sum(f and m for f, m in zip(fired, miss, strict=True))
+    n_fired, n_miss = sum(fired), sum(miss)
+    per_set = {}
+    for name in set_names(records):
+        idx = [i for i, r in enumerate(records) if r.set == name]
+        per_set[name] = round(sum(fired[i] for i in idx) / len(idx), 3)
+    caught = [r.status for r, f in zip(records, fired, strict=True) if f and r.status != HIT]
+    return {
+        "signal": det.signal,
+        "rule": det.rule,
+        "fired": n_fired,
+        "rate": round(n_fired / len(records), 3),
+        "rate_by_set": per_set,
+        "tp": tp,
+        "precision": round(tp / n_fired, 3) if n_fired else None,
+        "recall": round(tp / n_miss, 3) if n_miss else None,
+        "caught_near": caught.count(NEAR_MISS),
+        "caught_absent": caught.count(MISS),
+        "under_cap": n_fired / len(records) <= TRIGGER_CAP,
+    }
+
+
+def best_pairs(dets: list[Detector], records: list[QuestionRecord], sigs: list[Signals], top: int = 5) -> list[dict]:
+    """The unions of two detectors with the best recall inside the trigger cap (ties: precision).
+
+    80 questions and 14 misses: choosing the best of a few hundred unions is as in-sample as a
+    search gets. It is here to see whether anything at all gets past a single signal.
+    """
+    miss = [r.status != HIT for r in records]
+    fired = [[d.fires(s) for s in sigs] for d in dets]
+    results = []
+    for i in range(len(dets)):
+        for j in range(i + 1, len(dets)):
+            if dets[i].signal == dets[j].signal:
+                continue
+            both = [a or b for a, b in zip(fired[i], fired[j], strict=True)]
+            n = sum(both)
+            if n == 0 or n / len(records) > TRIGGER_CAP:
+                continue
+            tp = sum(f and m for f, m in zip(both, miss, strict=True))
+            results.append((tp / sum(miss), tp / n, i, j, n, tp))
+    results.sort(reverse=True)
+    return [
+        {
+            "rule": f"{dets[i].signal} {dets[i].rule}  OR  {dets[j].signal} {dets[j].rule}",
+            "fired": n,
+            "rate": round(n / len(records), 3),
+            "tp": tp,
+            "precision": round(prec, 3),
+            "recall": round(rec, 3),
+        }
+        for rec, prec, i, j, n, tp in results[:top]
+    ]
+
+
+def promotion_experiment(records: list[QuestionRecord], sigs: list[Signals]) -> dict:
+    """Would promoting lower-ranked candidates by identifier match have fixed the near misses?
+
+    Offline, on the recorded pool: reorder a question's 20 candidates by how many of the
+    question's identifiers their snippet holds (most first, the rerank's order breaking ties).
+    `all` does it to every question that names an identifier; `fired` only where some identifier
+    is absent from the top 5 (the detector's firing rule). A question that names none is left
+    alone either way.
+    """
+
+    def after(r: QuestionRecord, s: Signals, only_when_fired: bool) -> list[str]:
+        paths = r.pool_paths()
+        if not s.identifiers or (only_when_fired and (s.id_match is None or s.id_match >= 1.0)):
+            return paths
+        counts = [sum(i in text for i in s.identifiers) for text in r.texts or []]
+        order = sorted(range(len(paths)), key=lambda k: (-counts[k], k))
+        return [paths[k] for k in order]
+
+    out: dict = {}
+    for variant, only_fired in (("all", False), ("fired", True)):
+        near = [i for i, r in enumerate(records) if r.status == NEAR_MISS]
+        fixed = broken = 0
+        hits_after = rr_after = 0.0
+        for r, s in zip(records, sigs, strict=True):
+            paths = after(r, s, only_fired)
+            expected = set(r.expected)
+            now_hit = hit_at_k(paths[:TOP], expected, TOP)
+            hits_after += now_hit
+            rr_after += reciprocal_rank(paths[:RANKED_DEPTH], expected)
+            if r.status == NEAR_MISS and now_hit:
+                fixed += 1
+            if r.status == HIT and not now_hit:
+                broken += 1
+        n = len(records)
+        out[variant] = {
+            "near_misses": len(near),
+            "near_misses_naming_an_identifier": sum(bool(sigs[i].identifiers) for i in near),
+            "near_misses_fixed": fixed,
+            "hits_broken": broken,
+            "hit@5_before": round(sum(r.status == HIT for r in records) / n, 4),
+            "hit@5_after": round(hits_after / n, 4),
+            "mrr@10_before": round(sum(r.rr for r in records) / n, 4),
+            "mrr@10_after": round(rr_after / n, 4),
+        }
+    return out
+
+
+# Recorded retrieval results for the cloudflare embedder (no API is called here): the counts the
+# recorded hit@5 and recall@20 imply. `whole` is what the server runs for cloudflare today.
+EXPERIMENTS = ROOT / "eval" / "results" / "experiments"
+RECORDED_CLOUDFLARE = [
+    # (set, record format, file, how to read it)
+    ("dev", "whole", EXPERIMENTS / "arrangements-dev-cloudflare.json", "overall.current"),
+    ("dev", "structured", EXPERIMENTS / "structured-dev-cloudflare.json", "overall.current"),
+    ("heldout", "whole", ROOT / "eval" / "results" / "cloudflare" / "test.json", "results.keyword"),
+    ("heldout", "structured", EXPERIMENTS / "chosen-heldout-cloudflare.json", "overall.current"),
+    ("holdout2", "whole", EXPERIMENTS / "holdout2-default-cloudflare.json", "overall.current"),
+    ("holdout2", "structured", EXPERIMENTS / "holdout2-chosen-cloudflare.json", "overall.current"),
+    ("holdout3", "whole", EXPERIMENTS / "holdout3-default-cloudflare.json", "overall.current"),
+    ("holdout3", "structured", EXPERIMENTS / "holdout3-chosen-cloudflare.json", "overall.current"),
+]
+
+
+def recorded_cloudflare(entries=None) -> list[dict]:
+    """Per set and record format: questions, misses (no expected file in the top 5), how many of
+    them were near misses (in the top 20) and how many absent, from the recorded hit@5 and recall@20."""
+    rows = []
+    for set_name, record_format, path, how in entries or RECORDED_CLOUDFLARE:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if how == "overall.current":
+            n, hit5, recall20 = (data["overall"]["current"][k] for k in ("questions", "hit@5", "recall@20"))
+        else:  # eval/results/cloudflare/*.json: per repository, so weight by questions
+            repos = data["results"][0]["repos"]
+            counts = [(m["questions"], m["orderings"]["keyword"]) for m in repos.values()]
+            n = sum(q for q, _ in counts)
+            hit5 = sum(q * o["hit@5"] for q, o in counts) / n
+            recall20 = sum(q * o["recall@20"] for q, o in counts) / n
+        rows.append(
+            {
+                "set": set_name,
+                "record_format": record_format,
+                "n": n,
+                "hit@5": hit5,
+                "misses": round(n * (1 - hit5)),
+                "near_misses": round(n * (recall20 - hit5)),
+                "absent": round(n * (1 - recall20)),
+                "source": _relative(str(path), ROOT),
+            }
+        )
+    return rows
+
+
+def explore(records: list[QuestionRecord]) -> dict:
+    sigs = [signals_for(r) for r in records]
+    dets = build_detectors(sigs)
+    table = [score_detector(d, records, sigs) for d in dets]
+    misses = [r for r in records if r.status != HIT]
+    return {
+        "detectors": table,
+        "best_pairs": best_pairs(dets, records, sigs),
+        "promotion": promotion_experiment(records, sigs),
+        "misses": [
+            {
+                "set": r.set,
+                "id": r.id,
+                "status": r.status,
+                "hit_rank": r.hit_rank,
+                "question": r.question,
+                "expected": r.expected,
+                **{k: v for k, v in asdict(signals_for(r)).items() if k != "identifiers_found"},
+            }
+            for r in misses
+        ],  # fmt: skip
+        "cloudflare_recorded": recorded_cloudflare(),
+    }
+
+
+def print_exploration(ex: dict, status: list[dict]) -> None:
+    pooled = next(r for r in status if r["set"] == "pooled")
+    near, absent = pooled[NEAR_MISS], pooled[MISS]
+    print(f"\nmisses (no expected file in the top 5), pooled: {pooled['misses']} of {pooled['n']}")
+    print(f"  near misses (expected file in the top 20, only reordering can help): {near}")
+    print(f"  absent (not in the top 20, only a wider or second search can help):  {absent}")
+    if pooled["misses"]:
+        print(f"  near-miss share of misses: {near / pooled['misses']:.1%}")
+        print(
+            f"  base miss rate (the precision of a detector that fires at random): {pooled['misses'] / pooled['n']:.3f}"
+        )
+    names = [k for k in ex["detectors"][0]["rate_by_set"]]
+    print(f"\ndetectors, 'fires' = predicts a miss; * = under the {TRIGGER_CAP:.0%} trigger cap")
+    print("kw_cover is an extra signal (identifier match over ordinary words), not one of the four asked for")
+    head = f"{'signal':<12}{'rule':<34}{'fired':>6}{'rate':>6}  " + "".join(f"{n[:8]:>9}" for n in names)
+    print(head + f"{'prec':>7}{'recall':>7}{'near':>6}{'absent':>7}")
+    for d in ex["detectors"]:
+        prec = "-" if d["precision"] is None else f"{d['precision']:.2f}"
+        rec = "-" if d["recall"] is None else f"{d['recall']:.2f}"
+        by_set = "".join(f"{d['rate_by_set'][n]:>9.2f}" for n in names)
+        mark = "*" if d["under_cap"] else " "
+        print(
+            f"{d['signal']:<12}{d['rule']:<34}{d['fired']:>6}{d['rate']:>5.2f}{mark} {by_set}"
+            f"{prec:>7}{rec:>7}{d['caught_near']:>6}{d['caught_absent']:>7}"
+        )
+    print("\nbest unions of two signals inside the cap (in-sample, 80 questions):")
+    for p in ex["best_pairs"]:
+        print(
+            f"  recall {p['recall']:.2f} precision {p['precision']:.2f} fired {p['fired']} ({p['rate']:.2f}): {p['rule']}"
+        )
+    print("\nidentifier promotion, offline (reorder the 20 candidates by identifiers held):")
+    for variant, p in ex["promotion"].items():
+        print(
+            f"  {variant:<6} near misses {p['near_misses']} (naming an identifier: {p['near_misses_naming_an_identifier']}), "
+            f"fixed {p['near_misses_fixed']}, hits broken {p['hits_broken']}; "
+            f"hit@5 {p['hit@5_before']:.3f} -> {p['hit@5_after']:.3f}, MRR@10 {p['mrr@10_before']:.3f} -> {p['mrr@10_after']:.3f}"
+        )
+    print("\nrecorded cloudflare results (counts implied by recorded hit@5 and recall@20)")
+    print(f"{'set':<10}{'records':<12}{'n':>4}{'hit@5':>8}{'misses':>8}{'near':>6}{'absent':>8}")
+    for c in ex["cloudflare_recorded"]:
+        print(
+            f"{c['set']:<10}{c['record_format']:<12}{c['n']:>4}{c['hit@5']:>8.3f}{c['misses']:>8}"
+            f"{c['near_misses']:>6}{c['absent']:>8}"
+        )
+    print("\nthe misses, one per line: set id status | id_match kw_cover overlap5 overlap20 top_fusion files")
+    for m in ex["misses"]:
+        idm = "-" if m["id_match"] is None else f"{m['id_match']:.2f}"
+        print(
+            f"  {m['set']:<9}{m['id']:<14}{m['status']:<10}| {idm:>5} {m['kw_cover'] or 0:.2f} {m['overlap5']:.1f} "
+            f"{m['overlap20']:.2f} {m['top_fusion'] or 0:.4f} {m['top5_files']}"
+        )
+
+
 def _commit() -> str:
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
@@ -531,6 +813,8 @@ def main() -> int:
     print_status(status_table(records))
     print()
     print_signal_summary(signal_summary(records))
+    exploration = explore(records)
+    print_exploration(exploration, status_table(records))
     print(f"seconds: {time.perf_counter() - started:.1f}")
 
     if args.json:
@@ -540,6 +824,7 @@ def main() -> int:
             "settings": settings.as_dict(),
             "status": status_table(records),
             "signal_summary": signal_summary(records),
+            "exploration": exploration,
             "questions": [{**r.as_dict(), "signals": asdict(signals_for(r))} for r in records],
         }
         args.json.parent.mkdir(parents=True, exist_ok=True)
