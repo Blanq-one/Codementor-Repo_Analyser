@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -54,10 +55,12 @@ from codeatlas.services.eval.retrieval_eval import (  # noqa: E402
 from codeatlas.services.parsing.tree_sitter_parser import TreeSitterAstParser  # noqa: E402
 from codeatlas.services.qa.answer_service import (  # noqa: E402
     AnswerService,
+    _is_test_path,
     _without_stopwords,
 )
 from codeatlas.services.retrieval.faiss_retriever import FaissCodeRetriever  # noqa: E402
 from codeatlas.services.retrieval.fusion import DEFAULT_RRF_K, reciprocal_rank_fusion  # noqa: E402
+from codeatlas.services.retrieval.hash_embedder import STOPWORDS, split_identifier  # noqa: E402
 from codeatlas.services.retrieval.indexing import CodeIndexService  # noqa: E402
 
 CACHE_DIR = ROOT / ".codeatlas" / "eval-repos"
@@ -129,6 +132,10 @@ class QuestionRecord:
     candidates: list[Candidate]  # the pool, final order; the first five are the top 5
     vector_pool: list[str]  # the vector search's own top 20, as record ids
     bm25_pool: list[str]  # BM25's own top 20, as record ids
+    # The fusion score of each function (or whole-file record) in the fused pool, best window of
+    # it, highest first. The signals read the top score and the gap from this, so a function's
+    # second window never counts as a runner-up. Empty when BM25 is off.
+    fused_unit_scores: list[float]
     # What the signals read. Kept out of the JSON: text is the repository's, not a result.
     texts: list[str] | None = None  # snippet text of each candidate, clipped as the model sees one
     top5_snippets: list[str] | None = None  # the top five through `snippets_for`, the budgeted set
@@ -271,11 +278,21 @@ def collect_set(
             candidates=candidates,
             vector_pool=v_ids,
             bm25_pool=b_ids,
+            fused_unit_scores=_unit_scores(fused, scores),
             texts=[service._snippet_for(r).text for r in final],
             top5_snippets=[s.text for s in service.snippets_for(final[:TOP])],
         )
         records.append(record)
     return records
+
+
+def _unit_scores(fused: list, scores: dict[str, float]) -> list[float]:
+    best: dict[str, float] = {}
+    for record in fused:
+        if record.record_id in scores:
+            unit = _unit(record)
+            best[unit] = max(best.get(unit, 0.0), scores[record.record_id])
+    return sorted((round(v, 6) for v in best.values()), reverse=True)
 
 
 def _unit(record) -> str:
@@ -334,6 +351,161 @@ def print_status(rows: list[dict]) -> None:
         )
 
 
+# ---------------------------------------------------------------------------------------------
+# Signals. Each is computed from what retrieval returned and the question alone: no model call.
+# ---------------------------------------------------------------------------------------------
+
+_BACKTICKED = re.compile(r"`([^`\s]+)`")
+_CALL = re.compile(r"\b([A-Za-z_][A-Za-z0-9_.]*)\(\)")
+_SNAKE = re.compile(r"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+_?\b|\b[A-Z][A-Z0-9]*_(?![A-Za-z0-9])")
+_CAMEL = re.compile(r"\b(?:[A-Z]{2,}[a-z][A-Za-z0-9]*|[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+[A-Z][A-Za-z0-9]*)\b")
+_DOTTED = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+\b")
+_CAPITALISED = re.compile(r"\b[A-Z][a-z]{2,}\b")
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def question_identifiers(question: str) -> list[str]:
+    """Names a question uses that a snippet could contain verbatim, in order of first appearance.
+
+    A name is: a backticked token, `name()`, a snake_case or SCREAMING_CASE word (a trailing
+    underscore is kept, so `FLASK_` is one), a CamelCase word (`URLSafeTimedSerializer`,
+    `OSError`), a dotted path, or a capitalised word that is **not the first word of the
+    question** (`Signer`, `Flask`). A first word is skipped because every question starts with a
+    capital. All-caps words without an underscore (`JSON`, `SHA`) are not names here.
+    """
+    found: list[str] = []
+
+    def add(token: str) -> None:
+        token = token.strip(".,;:?!'\"()")
+        if len(token) >= 3 and token.lower() not in STOPWORDS and token not in found:
+            found.append(token)
+
+    for pattern in (_BACKTICKED, _CALL):
+        for match in pattern.finditer(question):
+            add(match.group(1))
+    for pattern in (_SNAKE, _CAMEL, _DOTTED):
+        for match in pattern.finditer(question):
+            add(match.group(0))
+    first = _WORD.search(question)
+    for match in _CAPITALISED.finditer(question):
+        if first is None or match.start() != first.start():
+            add(match.group(0))
+    return found
+
+
+def identifier_match(identifiers: list[str], text: str) -> tuple[list[str], float | None]:
+    """Which identifiers occur in the text (case-sensitive), and the share. None with no identifiers."""
+    if not identifiers:
+        return [], None
+    present = [i for i in identifiers if i in text]
+    return present, len(present) / len(identifiers)
+
+
+def keyword_coverage(question: str, text: str) -> float | None:
+    """Share of the question's content words found among the text's words and identifier parts.
+
+    Not one of the four signals asked for: identifier match has nothing to read in a question that
+    names no identifier, which is most of them, so this is the same idea over ordinary words.
+    """
+    words = {w.lower() for w in _WORD.findall(question) if len(w) >= 3 and w.lower() not in STOPWORDS}
+    if not words:
+        return None
+    seen: set[str] = set()
+    for token in _WORD.findall(text):
+        seen.add(token.lower())
+        seen.update(split_identifier(token))
+    return len(words & seen) / len(words)
+
+
+def list_overlap(first: list[str], second: list[str], k: int) -> float:
+    """|first[:k] and second[:k]| / k: how much the two retrievers agree on their best k."""
+    return len(set(first[:k]) & set(second[:k])) / k
+
+
+@dataclass
+class Signals:
+    identifiers: list[str]
+    identifiers_found: list[str]
+    id_match: float | None  # None: the question names no identifier, the signal abstains
+    kw_cover: float | None  # extra signal, see keyword_coverage
+    overlap5: float  # vector and BM25 top 5, shared records / 5
+    overlap20: float
+    top_fusion: float | None  # None when BM25 was off, so nothing was fused
+    fusion_gap: float | None
+    top5_files: int  # distinct files in the top 5
+    top5_test_files: int
+    all_tests: bool  # every one of the top 5 is a test file
+    one_file: bool  # all of the top 5 are the same file
+
+
+def signals_for(record: QuestionRecord) -> Signals:
+    top5 = record.candidates[:TOP]
+    text = "\n".join(record.top5_snippets or [])
+    identifiers = question_identifiers(record.question)
+    present, share = identifier_match(identifiers, text)
+    units = record.fused_unit_scores
+    paths = [c.path for c in top5]
+    tests = [_is_test_path(p) for p in paths]
+    return Signals(
+        identifiers=identifiers,
+        identifiers_found=present,
+        id_match=share,
+        kw_cover=keyword_coverage(record.question, text),
+        overlap5=list_overlap(record.vector_pool, record.bm25_pool, TOP),
+        overlap20=list_overlap(record.vector_pool, record.bm25_pool, POOL),
+        top_fusion=units[0] if units else None,
+        fusion_gap=round(units[0] - units[1], 6) if len(units) > 1 else None,
+        top5_files=len(set(paths)),
+        top5_test_files=sum(tests),
+        all_tests=bool(tests) and all(tests),
+        one_file=bool(paths) and len(set(paths)) == 1,
+    )
+
+
+def signal_summary(records: list[QuestionRecord]) -> list[dict]:
+    """Per set and pooled: how many questions each signal could read, and its mean over hits and misses."""
+    rows = []
+    for name in [*set_names(records), "pooled"]:
+        rs = [r for r in records if name == "pooled" or r.set == name]
+        sig = [(r, signals_for(r)) for r in rs]
+
+        def mean(values):
+            values = [v for v in values if v is not None]
+            return round(sum(values) / len(values), 4) if values else None
+
+        row = {"set": name, "n": len(rs), "with_identifiers": sum(bool(s.identifiers) for _, s in sig)}
+        for label, pick in (
+            ("id_match", lambda s: s.id_match),
+            ("kw_cover", lambda s: s.kw_cover),
+            ("overlap5", lambda s: s.overlap5),
+            ("overlap20", lambda s: s.overlap20),
+            ("top_fusion", lambda s: s.top_fusion),
+            ("fusion_gap", lambda s: s.fusion_gap),
+        ):
+            row[f"{label}_hit"] = mean(pick(s) for r, s in sig if r.status == HIT)
+            row[f"{label}_miss"] = mean(pick(s) for r, s in sig if r.status != HIT)
+        row["one_file"] = sum(s.one_file for _, s in sig)
+        row["all_tests"] = sum(s.all_tests for _, s in sig)
+        rows.append(row)
+    return rows
+
+
+def print_signal_summary(rows: list[dict]) -> None:
+    print("signal means, over hits / over misses (a near miss counts as a miss)")
+    labels = ("id_match", "kw_cover", "overlap5", "overlap20", "top_fusion", "fusion_gap")
+    print(
+        f"{'set':<10}{'n':>4}{'w/ids':>6}  " + "".join(f"{label:>17}" for label in labels) + f"{'1file':>7}{'tests':>7}"
+    )
+    for r in rows:
+        cells = "".join(f"{_pair(r[f'{label}_hit'], r[f'{label}_miss']):>17}" for label in labels)
+        print(f"{r['set']:<10}{r['n']:>4}{r['with_identifiers']:>6}  {cells}{r['one_file']:>7}{r['all_tests']:>7}")
+
+
+def _pair(hit, miss) -> str:
+    f = lambda v: "-" if v is None else f"{v:.3f}"  # noqa: E731
+    return f"{f(hit)} / {f(miss)}"
+
+
 def _commit() -> str:
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True)
@@ -357,6 +529,8 @@ def main() -> int:
     print(f"embedder: {embedder.signature()}")
     print(f"settings: {json.dumps(settings.as_dict(), separators=(',', ':'))}")
     print_status(status_table(records))
+    print()
+    print_signal_summary(signal_summary(records))
     print(f"seconds: {time.perf_counter() - started:.1f}")
 
     if args.json:
@@ -365,7 +539,8 @@ def main() -> int:
             "embedder": embedder.signature(),
             "settings": settings.as_dict(),
             "status": status_table(records),
-            "questions": [r.as_dict() for r in records],
+            "signal_summary": signal_summary(records),
+            "questions": [{**r.as_dict(), "signals": asdict(signals_for(r))} for r in records],
         }
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")

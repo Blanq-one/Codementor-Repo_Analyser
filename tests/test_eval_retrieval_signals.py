@@ -89,6 +89,7 @@ def test_status_table_counts_each_set_and_the_pool(tmp_path):
             candidates=[],
             vector_pool=[],
             bm25_pool=[],
+            fused_unit_scores=[],
         )
 
     rows = script.status_table(
@@ -97,3 +98,63 @@ def test_status_table_counts_each_set_and_the_pool(tmp_path):
     by_set = {r["set"]: r for r in rows}
     assert by_set["dev"]["n"] == 2 and by_set["dev"]["hit@5"] == 0.5 and by_set["dev"]["misses"] == 1
     assert by_set["pooled"]["n"] == 3 and by_set["pooled"][script.MISS] == 1
+
+
+def test_question_identifiers_finds_names_and_skips_the_first_word_and_plain_words():
+    ids = script.question_identifiers
+    assert ids("What is the difference between Serializer and URLSafeTimedSerializer?") == [
+        "URLSafeTimedSerializer",
+        "Serializer",
+    ]
+    assert ids("Why does it catch OSError and OverflowError?") == ["OSError", "OverflowError"]
+    assert ids("How are FLASK_ variables read, and what does send_from_directory() do?") == [
+        "send_from_directory",
+        "FLASK_",
+    ]
+    assert ids("How does `Signer.sign` work with request.files?") == ["Signer.sign", "request.files", "Signer"]
+    # The first word is always capitalised and is not a name; ordinary words and JSON are not names.
+    assert ids("Signature check: how does the JSON encoder order keys?") == []
+    assert ids("Where is the session cookie signed?") == []
+
+
+def test_identifier_match_is_exact_and_abstains_without_identifiers():
+    assert script.identifier_match([], "anything") == ([], None)
+    assert script.identifier_match(["Signer", "signer"], "class Signer:") == (["Signer"], 0.5)
+    assert script.identifier_match(["Signer"], "class Other:") == ([], 0.0)
+
+
+def test_keyword_coverage_reads_words_and_identifier_parts():
+    text = "def verify_signature(value):\n    return unsign(value)"
+    assert script.keyword_coverage("verify signature", text) == 1.0
+    assert script.keyword_coverage("verify the cookie", text) == 0.5
+    assert script.keyword_coverage("how does the", text) is None
+
+
+def test_list_overlap_counts_shared_records_in_the_best_k():
+    assert script.list_overlap(["a", "b", "c"], ["c", "a", "x"], 3) == 2 / 3
+    assert script.list_overlap(["a", "b", "c"], ["c", "x", "y"], 1) == 0.0
+    assert script.list_overlap([], [], 5) == 0.0
+
+
+def test_signals_for_reads_composition_fusion_and_identifiers():
+    def cand(rank, path):
+        return script.Candidate(rank, path, f"r{rank}", "function", 1, 2, rank, rank, rank, 0.03)
+
+    def record(paths, units, question="How does Signer sign?", snippets=("class Signer",)):
+        return script.QuestionRecord(
+            set="dev", id="x", repo="r", question=question, expected=["a"], status=script.MISS, hit_rank=None,
+            rr=0.0, candidates=[cand(i, p) for i, p in enumerate(paths, start=1)], vector_pool=["r1", "r2"],
+            bm25_pool=["r2", "r9"], fused_unit_scores=units, top5_snippets=list(snippets),
+        )  # fmt: skip
+
+    one = script.signals_for(record(["src/a.py"] * 5, [0.032, 0.030]))
+    assert one.one_file and not one.all_tests and one.top5_files == 1
+    assert one.id_match == 1.0 and one.identifiers_found == ["Signer"]
+    assert one.top_fusion == 0.032 and one.fusion_gap == 0.002
+    assert one.overlap5 == 0.2  # r2 is in both top fives
+
+    tests = script.signals_for(
+        record(["tests/test_a.py", "tests/test_b.py", "conftest.py", "tests/c.py", "a/tests/d.py"], [], snippets=())
+    )
+    assert tests.all_tests and tests.top5_test_files == 5 and not tests.one_file
+    assert tests.id_match == 0.0 and tests.top_fusion is None and tests.fusion_gap is None
