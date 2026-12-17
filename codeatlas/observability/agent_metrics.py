@@ -32,6 +32,20 @@ AGENT_ERROR = "agent_error"
 FALLBACK_LOCATIONS = "fallback_to_location_list"
 REASONS = (RATE_LIMITED, PAYLOAD_TOO_LARGE, MODEL_ERROR, AGENT_ERROR, FALLBACK_LOCATIONS)
 
+# The only feedback-edge names and outcomes that may appear as a label (codeatlas_feedback_edges_total).
+EDGE_VERIFIER_MENTOR = "verifier_mentor"
+EDGE_ANSWER_RETRIEVER = "answer_retriever"
+EDGES = (EDGE_VERIFIER_MENTOR, EDGE_ANSWER_RETRIEVER)
+# The edge was live and found nothing to send back.
+EDGE_NOT_TRIGGERED = "not_triggered"
+# It would have fired, but the first answer was a quota, error, empty, truncated or no-context one.
+EDGE_EXCLUDED = "excluded"
+# The mentor was asked again and the retry's answer is the one shown.
+EDGE_KEPT_RETRY = "kept_retry"
+# The mentor was asked again and the first answer is still the one shown.
+EDGE_KEPT_FIRST = "kept_first"
+EDGE_OUTCOMES = (EDGE_NOT_TRIGGERED, EDGE_EXCLUDED, EDGE_KEPT_RETRY, EDGE_KEPT_FIRST)
+
 AGENT_RUNS = Counter(
     "codeatlas_agent_runs_total",
     "Times each agent ran, taken from the graph as it executed",
@@ -60,6 +74,12 @@ AGENT_FAILURES = Counter(
     "codeatlas_agent_failures_total",
     "Agent failures by reason, including provider rejections and degraded answers",
     ["agent", "reason"],
+)
+
+FEEDBACK_EDGE_RESULTS = Counter(
+    "codeatlas_feedback_edges_total",
+    "Feedback-edge decisions by edge and outcome; only questions on a server with the edges on",
+    ["edge", "outcome"],
 )
 
 PLANNER_ROUTES = Counter(
@@ -102,6 +122,14 @@ def record_failure(agent: str, reason: str) -> None:
     AGENT_FAILURES.labels(
         agent=agent if agent in AGENTS else UNATTRIBUTED,
         reason=reason if reason in REASONS else AGENT_ERROR,
+    ).inc()
+
+
+def record_feedback(edge: str, outcome: str) -> None:
+    """One edge's decision for one question. Both labels come from the fixed tuples above."""
+    FEEDBACK_EDGE_RESULTS.labels(
+        edge=edge if edge in EDGES else UNATTRIBUTED,
+        outcome=outcome if outcome in EDGE_OUTCOMES else UNATTRIBUTED,
     ).inc()
 
 

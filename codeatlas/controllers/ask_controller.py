@@ -15,10 +15,19 @@ from codeatlas.app.di import (
     get_retrieval_service,
 )
 from codeatlas.controllers.repo_guard import require_known_repo
+from codeatlas.observability.agent_metrics import (
+    EDGE_EXCLUDED,
+    EDGE_KEPT_FIRST,
+    EDGE_KEPT_RETRY,
+    EDGE_NOT_TRIGGERED,
+    EDGE_VERIFIER_MENTOR,
+    record_feedback,
+)
 from codeatlas.observability.metrics import ERROR_COUNT
 from codeatlas.observability.timing import StageTimer, record_fact, run_timed, stage, timed_request
 from codeatlas.observability.tracker import tracker
 from codeatlas.schemas.ask import AskRequest, AskResponse
+from codeatlas.services.agents.feedback import KEPT_RETRY, choose, retry_question, should_retry, verifier_edge_enabled
 from codeatlas.services.agents.orchestration import ANSWER_ERROR_PREFIX, AgentOrchestrator
 from codeatlas.services.agents.pipeline import AgentsPipeline, agents_mode, combine_facts, route, verifier_enabled
 from codeatlas.services.llm.provider import LlmProvider
@@ -488,6 +497,36 @@ async def _run_agents(
         )
         yield pipeline.verifier_event(report, ms_since(t0))
 
+    # feedback edge, verifier -> mentor: only with CODEATLAS_FEEDBACK_EDGES on, and at most once
+    feedback = None
+    first_hard = 0
+    if verifier_edge_enabled(config):
+        feedback = {"edge": EDGE_VERIFIER_MENTOR, "retried": False, "kept": None, "extra_calls": 0}
+        if report is not None and should_retry(outcome.answer, report):
+            t0 = time.perf_counter()
+            first_hard = report.hard_failed
+            asked = retry_question(request.question, report)
+            second = await loop.run_in_executor(
+                None,
+                run_timed,
+                timer,
+                lambda: pipeline.mentor(asked, retrieved, request.repo_id, history_text, facts_text),
+            )
+            yield pipeline.retry_mentor_event(second, first_hard, ms_since(t0))
+            t0 = time.perf_counter()
+            second_report = await loop.run_in_executor(
+                None, run_timed, timer, lambda: pipeline.verify(second.answer, root, retrieved.snippets)
+            )
+            yield pipeline.verifier_event(second_report, ms_since(t0), attempt=2)
+            kept = choose(report, second.answer, second_report)
+            feedback.update(retried=True, kept=kept, extra_calls=second.calls)
+            record_feedback(EDGE_VERIFIER_MENTOR, EDGE_KEPT_RETRY if kept == KEPT_RETRY else EDGE_KEPT_FIRST)
+            if kept == KEPT_RETRY:
+                outcome, report = second, second_report
+        elif report is not None:
+            hard = report.hard_failed > 0
+            record_feedback(EDGE_VERIFIER_MENTOR, EDGE_EXCLUDED if hard else EDGE_NOT_TRIGGERED)
+
     yield stage_event(STAGE_ANSWERING, "Streaming answer...")
     answer = outcome.answer
     chunk_size = 4  # words per chunk, as the default path does
@@ -521,6 +560,11 @@ async def _run_agents(
     steps.append(f"Agents that ran: {' -> '.join(agents_used)}.")
     if report is not None:
         steps.append(f"Verifier: {report.detail()}.")
+    if feedback is not None and feedback["retried"]:
+        steps.append(
+            f"Feedback: {first_hard} citation(s) pointed at nothing, so the mentor was asked "
+            f"once more; the {'second' if feedback['kept'] == KEPT_RETRY else 'first'} answer was kept."
+        )
 
     if request.session_id and not answer.startswith(ANSWER_ERROR_PREFIX):
         conversations.add(request.session_id, request.repo_id, request.question, answer)
@@ -537,12 +581,16 @@ async def _run_agents(
         "reasoning_steps": steps,
         "agents_used": agents_used,
         "retrieval_note": outcome.note,
-        "model_calls": outcome.calls + (1 if rewritten is not None else 0),
+        "model_calls": outcome.calls
+        + (feedback["extra_calls"] if feedback is not None else 0)
+        + (1 if rewritten is not None else 0),
         "route": steps_planned,
         "timings_ms": timer.as_dict(),
     }
     if report is not None:
         done["verification"] = report.as_dict()
+    if feedback is not None:
+        done["feedback"] = feedback
     yield done
 
 

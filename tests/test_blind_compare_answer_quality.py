@@ -510,3 +510,149 @@ def test_each_grader_scores_a_separate_copy_and_gets_a_separate_summary(tmp_path
     )
     compared = json.loads((paths.root / "compare.json").read_text(encoding="utf-8"))
     assert compared["arms"]["agents"]["graders_agree"] is False
+
+
+# ---------- the fourth arm: agents-edges ----------
+
+FOUR = list(bc.ANSWER_QUALITY_ARMS)
+
+
+def test_the_feedback_settings_are_arm_settings_and_are_validated():
+    assert bc.ARM_SETTINGS["CODEATLAS_FEEDBACK_EDGES"] == "feedback_edges"
+    assert bc.ARM_SETTINGS["CODEATLAS_FEEDBACK_EDGE_VERIFIER"] == "feedback_edge_verifier"
+    config = _config({"CODEATLAS_FEEDBACK_EDGES": "on", "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "off"})
+    assert (config.feedback_edges, config.feedback_edge_verifier) == ("on", "off")
+    for var in ("CODEATLAS_FEEDBACK_EDGES", "CODEATLAS_FEEDBACK_EDGE_VERIFIER"):
+        with pytest.raises(SystemExit, match=var):
+            _config({var: "true"})
+
+
+def test_the_four_answer_quality_arms_are_four_different_servers():
+    assert FOUR == ["default", "agents", "agents-verifier", "agents-edges"]
+    configs = {name: _config(o) for name, o in bc.ANSWER_QUALITY_ARMS.items()}
+    bc.refuse_identical_arms(configs)
+    assert len({bc.server_key(c) for c in configs.values()}) == 4
+    assert len(bc.LABELS) >= 4 and sorted(bc.labels_for("q", FOUR, 1315).values()) == sorted(FOUR)
+
+
+def test_agents_edges_differs_from_agents_verifier_in_the_master_switch_alone():
+    a, b = _config(bc.ANSWER_QUALITY_ARMS["agents-verifier"]), _config(bc.ANSWER_QUALITY_ARMS["agents-edges"])
+    differing = [f for f in a.__dataclass_fields__ if getattr(a, f) != getattr(b, f)]
+    assert differing == ["feedback_edges"] and b.feedback_edges == "on"
+
+
+def test_the_arm_strings_in_the_protocol_parse_to_the_arms():
+    text = "agents-edges=CODEATLAS_CHAT_MODE=agents,CODEATLAS_CITATION_VERIFIER=on,CODEATLAS_FEEDBACK_EDGES=on"
+    assert bc.parse_arm(text) == ("agents-edges", bc.ANSWER_QUALITY_ARMS["agents-edges"])
+
+
+def test_a_server_environment_states_the_feedback_settings_and_drops_leftovers(monkeypatch, tmp_path):
+    monkeypatch.setenv("CODEATLAS_FEEDBACK_EDGES", "on")  # left over from a shell
+    monkeypatch.setenv("CODEATLAS_FEEDBACK_EDGE_VERIFIER", "off")
+    env = bc.server_env(bc.ANSWER_QUALITY_ARMS["agents-verifier"], tmp_path / "a")
+    assert env["CODEATLAS_FEEDBACK_EDGES"] == "off" and env["CODEATLAS_FEEDBACK_EDGE_VERIFIER"] == "on"
+    assert bc.server_env(bc.ANSWER_QUALITY_ARMS["agents-edges"], tmp_path / "b")["CODEATLAS_FEEDBACK_EDGES"] == "on"
+
+
+def test_four_arms_record_calls_and_the_edges_result_in_the_runs_and_the_key_but_not_on_the_sheet(
+    tmp_path, monkeypatch
+):
+    paths = _paths(tmp_path, monkeypatch)
+    feedback = {"edge": "verifier_mentor", "retried": True, "kept": "retry", "extra_calls": 1}
+
+    def client(arm):
+        def handler(request):
+            done = {"type": "done", "citations": ["a.py (lines 1-2) | x"], "agents_used": ["mentor"], "timings_ms": {}}
+            if arm == "agents-edges":
+                done.update(model_calls=2, feedback=feedback, verification=VERIFICATION)
+            events = [{"type": "token", "content": "Alpha."}, done]
+            body = "".join(f"data: {json.dumps(e)}\n\n" for e in events).encode()
+            return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+        return httpx.Client(base_url="http://arm.invalid", transport=httpx.MockTransport(handler))
+
+    items = [{"question_id": "i-1", "repo": "itsdangerous", "question": "q1", "commit": "c1"}]
+    rows, stopped = bc.collect(
+        {a: client(a) for a in FOUR},
+        lambda arm, repo: f"{arm}:{repo}",
+        items,
+        FOUR,
+        paths,
+        token_cap=10**9,
+        ledger=tmp_path / "ledger.json",
+        tpm_limit=10**9,
+        report=lambda *a: None,
+    )
+    assert stopped == "" and len(rows) == 4
+    by_arm = {r["arm"]: r for r in rows}
+    assert by_arm["agents-edges"]["model_calls"] == 2 and by_arm["agents-edges"]["feedback"] == feedback
+    assert by_arm["default"]["model_calls"] is None and by_arm["default"]["feedback"] is None
+
+    bc.write_key(paths.key, rows, FOUR, 1315, arm_settings=bc.ANSWER_QUALITY_ARMS)
+    key = json.loads(paths.key.read_text(encoding="utf-8"))
+    assert key["feedback"] == {"i-1": {"agents-edges": feedback}}
+
+    bc.write_sheet_md(paths.sheet_md, rows, FOUR, 1315, {})
+    bc.write_sheet_csv(paths.sheet_csv, bc.sheet_rows(rows, FOUR, 1315))
+    text = (paths.sheet_md.read_text(encoding="utf-8") + paths.sheet_csv.read_text(encoding="utf-8")).lower()
+    for forbidden in (*FOUR, "feedback", "retried", "edge", "verif", "model_calls"):
+        assert forbidden not in text, forbidden
+
+
+# ---------- the Edge A gate: hard-flagged citations both graders marked wrong ----------
+
+
+def _review(rows, verdicts):
+    return [dict(r, verdict=v) for r, v in zip(bc.flagged_citations(rows), verdicts, strict=True)]
+
+
+GATE_KEY = {
+    "verifier": {
+        "q1": {
+            "agents-verifier": {
+                "failed_citations": [
+                    {"citation": "gone.py (lines 1-2)", "reasons": ["file_missing"]},
+                    {"citation": "a.py (lines 3-4)", "reasons": ["identifier_missing:x"]},
+                ]
+            }
+        },
+        "q2": {
+            "agents-verifier": {
+                "failed_citations": [{"citation": "b.py (lines 90-99)", "reasons": ["range_outside_file"]}]
+            }
+        },
+        "q3": {
+            "agents-verifier": {"failed_citations": [{"citation": "c.py (lines 5-1)", "reasons": ["range_invalid"]}]}
+        },
+        "q4": {"agents-edges": {"failed_citations": [{"citation": "d.py", "reasons": ["file_missing"]}]}},
+    }
+}
+
+
+def test_the_review_rows_say_which_flags_are_hard():
+    rows = bc.flagged_citations(GATE_KEY)
+    assert [(r["citation"], r["hard"]) for r in rows] == [
+        ("gone.py (lines 1-2)", "yes"),
+        ("a.py (lines 3-4)", "no"),
+        ("b.py (lines 90-99)", "yes"),
+        ("c.py (lines 5-1)", "yes"),
+        ("d.py", "yes"),
+    ]
+    assert "hard" in bc.REVIEW_COLUMNS
+
+
+def test_the_gate_counts_answers_with_a_hard_flag_that_every_grader_marked_wrong():
+    one = _review(GATE_KEY, ["wrong", "wrong", "wrong", "fine", "wrong"])
+    two = _review(GATE_KEY, ["wrong", "wrong", "fine", "wrong", "wrong"])
+    # q1 counts through its hard flag (the identifier-only flag is ignored); q2 fails on grader two's
+    # `fine`; q3 on grader one's; q4 is another arm.
+    assert bc.hard_wrong_answers([one, two]) == ["q1"]
+    assert bc.hard_wrong_answers([one, two], "agents-edges") == ["q4"]
+
+
+def test_a_blank_verdict_or_a_missing_grader_never_counts_and_identifier_flags_never_count():
+    blank = _review(GATE_KEY, ["wrong", "wrong", "", "wrong", "wrong"])
+    full = _review(GATE_KEY, ["wrong"] * 5)
+    assert bc.hard_wrong_answers([full, blank]) == ["q1", "q3"]
+    only_identifier = _review(GATE_KEY, ["fine", "wrong", "fine", "fine", "fine"])
+    assert bc.hard_wrong_answers([only_identifier, only_identifier]) == []

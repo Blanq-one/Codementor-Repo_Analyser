@@ -14,8 +14,8 @@ So the arms' answers are shuffled per question into A, B and C, the key is writt
 different folder, and the sheet to be filled in contains no arm name anywhere.
 
 **An arm is a set of environment overrides** -- the same variables a server would be started
-with. Only three are accepted, `CODEATLAS_CHAT_MODE`, `CODEATLAS_REASONING_EFFORT` and
-`CODEATLAS_CITATION_VERIFIER`, because an override that is not applied is worse than one that
+with. Only these are accepted: `CODEATLAS_CHAT_MODE`, `CODEATLAS_REASONING_EFFORT`,
+`CODEATLAS_CITATION_VERIFIER` and the three feedback-edge settings, because an override that is not applied is worse than one that
 is rejected: the run would compare two identical arms and report a dead heat. **Each arm is
 its own server**: a separate `uvicorn` process on 127.0.0.1 started with that arm's full
 effective configuration and with its own index and state directory under
@@ -78,6 +78,7 @@ PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT))
 
 from codeatlas.observability import token_ledger  # noqa: E402
+from codeatlas.services.agents.verifier_agent import HARD_REASONS  # noqa: E402
 from codeatlas.services.llm.quota import MESSAGES  # noqa: E402
 from codeatlas.services.qa.grounded_chat import GROUNDED, LEGACY  # noqa: E402
 from scripts.answer_smoke import QUESTIONS, REPOS  # noqa: E402
@@ -97,6 +98,14 @@ ARM_SETTINGS = {
     "CODEATLAS_CHAT_MODE": "chat_mode",
     "CODEATLAS_REASONING_EFFORT": "llm_reasoning_effort",
     "CODEATLAS_CITATION_VERIFIER": "citation_verifier",
+    "CODEATLAS_FEEDBACK_EDGES": "feedback_edges",
+    "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "feedback_edge_verifier",
+}
+
+# What each feedback setting reads as when an arm says nothing: the defaults `load_config` has.
+FEEDBACK_DEFAULTS = {
+    "CODEATLAS_FEEDBACK_EDGES": "off",
+    "CODEATLAS_FEEDBACK_EDGE_VERIFIER": "on",
 }
 
 # The commits every question is asked at. Read from `structural_eval` so there is one list.
@@ -106,6 +115,20 @@ PINS = {
 }
 CHECKOUTS = WRITES_UNDER / "eval-repos"
 SHA = re.compile(r"[0-9a-f]{12,40}")
+
+# The answer-quality arms, fixed in docs/RESULTS.md before any model ran. The fourth differs from
+# agents-verifier in exactly one setting, the master feedback switch, so a difference between those
+# two is the edge and nothing else.
+ANSWER_QUALITY_ARMS: dict[str, dict[str, str]] = {
+    "default": {"CODEATLAS_CHAT_MODE": LEGACY},
+    "agents": {"CODEATLAS_CHAT_MODE": "agents"},
+    "agents-verifier": {"CODEATLAS_CHAT_MODE": "agents", "CODEATLAS_CITATION_VERIFIER": "on"},
+    "agents-edges": {
+        "CODEATLAS_CHAT_MODE": "agents",
+        "CODEATLAS_CITATION_VERIFIER": "on",
+        "CODEATLAS_FEEDBACK_EDGES": "on",
+    },
+}
 
 DEFAULT_ARMS: dict[str, dict[str, str]] = {
     "legacy": {"CODEATLAS_CHAT_MODE": LEGACY},
@@ -210,7 +233,7 @@ def parse_arm(text: str) -> tuple[str, dict[str, str]]:
 def config_for(base, overrides: dict[str, str]):
     """`base` with this arm's overrides applied, validated as `load_config` validates them."""
     from codeatlas.services.qa.grounded_chat import validate_chat_mode
-    from codeatlas.utils.config import validate_citation_verifier, validate_reasoning_effort
+    from codeatlas.utils.config import validate_citation_verifier, validate_feedback_edges, validate_reasoning_effort
 
     fields = {}
     for var, value in overrides.items():
@@ -220,6 +243,8 @@ def config_for(base, overrides: dict[str, str]):
                 fields[setting] = validate_chat_mode(value)
             elif setting == "citation_verifier":
                 fields[setting] = validate_citation_verifier(value)
+            elif var in FEEDBACK_DEFAULTS:
+                fields[setting] = validate_feedback_edges(value, var, FEEDBACK_DEFAULTS[var])
             else:
                 # Empty means the arm leaves the setting unset, which is not the same as any
                 # of its values: unset sends the parameter not at all.
@@ -296,6 +321,9 @@ class Asked:
     refused: str = ""
     # The citation verifier's report from the `done` event, or None when the server sent none.
     verification: dict | None = None
+    # Model calls the server says this answer cost, and the feedback edge's record; None when absent.
+    model_calls: int | None = None
+    feedback: dict | None = None
 
 
 def cited_files(citations: list[str]) -> list[str]:
@@ -356,6 +384,8 @@ def ask(client, repo_id: str, question: str, session_id: str | None = None) -> A
         agents_used=list(done.get("agents_used") or []),
         timings_ms=dict(done.get("timings_ms") or {}),
         verification=done.get("verification") if isinstance(done.get("verification"), dict) else None,
+        model_calls=done.get("model_calls") if isinstance(done.get("model_calls"), int) else None,
+        feedback=done.get("feedback") if isinstance(done.get("feedback"), dict) else None,
         first_token_seconds=first_token,
         total_seconds=time.perf_counter() - started,
     )
@@ -480,6 +510,8 @@ def collect(
                 "timings_ms": asked.timings_ms,
                 "commit": item.get("commit", ""),
                 "verification": asked.verification,
+                "model_calls": asked.model_calls,
+                "feedback": asked.feedback,
                 "first_token_seconds": round(asked.first_token_seconds, 3)
                 if asked.first_token_seconds is not None
                 else None,
@@ -625,6 +657,11 @@ def write_key(
         if result is not None and row["question_id"] in complete:
             verifier.setdefault(row["question_id"], {})[row["arm"]] = result
     payload["verifier"] = verifier
+    feedback: dict[str, dict] = {}
+    for row in answered(rows):
+        if row.get("feedback") and row["question_id"] in complete:
+            feedback.setdefault(row["question_id"], {})[row["arm"]] = row["feedback"]
+    payload["feedback"] = feedback
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
@@ -844,7 +881,13 @@ def _or_dash(value) -> str:
 
 # ---------- the verifier, judged separately ----------
 
-REVIEW_COLUMNS = ("question_id", "arm", "citation", "reasons", "verdict")
+REVIEW_COLUMNS = ("question_id", "arm", "citation", "reasons", "hard", "verdict")
+
+
+def is_hard(reasons: list[str] | str) -> bool:
+    """Whether any reason is a hard one (file missing, range inverted or past the end)."""
+    parts = reasons.split("; ") if isinstance(reasons, str) else reasons
+    return any(part.strip() in HARD_REASONS for part in parts)
 
 
 def flagged_citations(key: dict) -> list[dict]:
@@ -859,6 +902,7 @@ def flagged_citations(key: dict) -> list[dict]:
                         "arm": arm,
                         "citation": item["citation"],
                         "reasons": "; ".join(item["reasons"]),
+                        "hard": "yes" if is_hard(item["reasons"]) else "no",
                         "verdict": "",
                     }
                 )
@@ -897,6 +941,25 @@ def false_positive_rate(sheets: list[list[dict]]) -> dict:
     fine = sum(g["fine"] for g in per_grader)
     judged = sum(g["fine"] + g["wrong"] for g in per_grader)
     return {"per_grader": per_grader, "pooled_false_positive_rate": round(fine / judged, 3) if judged else None}
+
+
+def hard_wrong_answers(sheets: list[list[dict]], arm: str = "agents-verifier") -> list[str]:
+    """Questions whose `arm` answer has a HARD-flagged citation that EVERY grader marked `wrong`.
+
+    This is the count the Edge A adoption rule in docs/RESULTS.md reads: a hard flag is the
+    verifier saying a citation points at nothing, and `wrong` is each grader saying it truly does.
+    A blank or `fine` verdict from any grader keeps a citation out.
+    """
+    verdicts: dict[tuple, list[str]] = {}
+    for rows in sheets:
+        for row in rows:
+            if row.get("arm") != arm or not is_hard(row.get("reasons", "")):
+                continue
+            key = (row["question_id"], row["citation"])
+            verdicts.setdefault(key, []).append((row.get("verdict") or "").strip().lower())
+    return sorted(
+        {q for (q, _), seen in verdicts.items() if len(seen) == len(sheets) and all(v == "wrong" for v in seen)}
+    )
 
 
 # ---------- questions ----------
@@ -1030,6 +1093,7 @@ def server_env(settings: dict[str, str], arm_dir: Path) -> dict[str, str]:
     # runs load_dotenv() itself and a value left in .env would otherwise reach an arm that
     # never asked for it, because load_dotenv does not override a variable that is already set.
     env.update(CODEATLAS_CHAT_MODE=LEGACY, CODEATLAS_CITATION_VERIFIER="off", CODEATLAS_REASONING_EFFORT="")
+    env.update(FEEDBACK_DEFAULTS)
     env.update(settings)
     return env
 
@@ -1304,6 +1368,12 @@ def review(args) -> int:
         for text, grader in zip(args.sheet, result["per_grader"], strict=True):
             print(f"{Path(text).name}: {grader}")
         print(f"pooled false-positive rate: {_or_dash(result['pooled_false_positive_rate'])}")
+        sheets = [read_sheet(Path(text)) for text in args.sheet]
+        wrong = hard_wrong_answers(sheets, args.gate_arm)
+        print(
+            f"Edge A gate: {len(wrong)} answer(s) under {args.gate_arm} with a hard-flagged citation "
+            f"every grader marked wrong (adopt only if at least 2): {', '.join(wrong) or '-'}"
+        )
         return 0
     out = paths.root / "sheet" / "verifier-review.csv"
     if sheet_has_scores(out, ("verdict",)):
@@ -1348,6 +1418,7 @@ def main(argv: list[str] | None = None) -> int:
     reviewing = sub.add_parser("review", help="the verifier's flagged citations: write the sheet, or score copies")
     reviewing.add_argument("--run-id", default="default")
     reviewing.add_argument("--sheet", action="append", help="a grader's filled copy; omit to write the sheet")
+    reviewing.add_argument("--gate-arm", default="agents-verifier", help="the arm the Edge A gate counts over")
     reviewing.set_defaults(func=review)
 
     serving = sub.add_parser("_serve-arm", help=argparse.SUPPRESS)

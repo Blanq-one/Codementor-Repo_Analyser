@@ -106,6 +106,12 @@ RANGE_INVALID = "range_invalid"
 RANGE_OUTSIDE_FILE = "range_outside_file"
 IDENTIFIER_MISSING = "identifier_missing"
 
+# A HARD failure says the citation points at nothing: the file is not there, or the range is
+# inverted or runs past the end of the file. It does not depend on how a sentence is read. An
+# identifier that is absent from a range is a heuristic and can be a false positive (an import at
+# the top of the file, a base class on another line), so it is never hard.
+HARD_REASONS = (FILE_MISSING, RANGE_INVALID, RANGE_OUTSIDE_FILE)
+
 
 @dataclass(frozen=True)
 class CitationCheck:
@@ -115,6 +121,11 @@ class CitationCheck:
     identifiers_checked: int = 0
     # Informational: the citation overlaps a snippet the model was shown. Never a failure.
     in_prompt: bool = True
+
+    @property
+    def hard(self) -> bool:
+        """True when any reason is a hard one; an identifier-only failure is not."""
+        return any(reason in HARD_REASONS for reason in self.reasons)
 
     def as_dict(self) -> dict:
         return {
@@ -145,6 +156,15 @@ class VerificationReport:
     @property
     def identifiers_checked(self) -> int:
         return sum(item.identifiers_checked for item in self.items)
+
+    @property
+    def hard_failures(self) -> tuple[CitationCheck, ...]:
+        """The citations that point at nothing, in the order the answer gave them."""
+        return tuple(item for item in self.items if item.hard)
+
+    @property
+    def hard_failed(self) -> int:
+        return len(self.hard_failures)
 
     def as_dict(self) -> dict:
         return {
