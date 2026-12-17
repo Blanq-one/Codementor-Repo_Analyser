@@ -6,7 +6,9 @@ CodeMentor AI is a multi-agent assistant that answers natural-language questions
 
 **Live demo: https://codemento-ai.vercel.app/**
 
-- **Hybrid retrieval, with a measured gain.** FAISS candidates fused with a BM25 index. The default `hash` configuration (structured records, BM25 fusion on) scores MRR@10 0.5763 on holdout2 and 0.6900 on holdout3, against 0.3956 and 0.5517 for the previous default (whole records, no fusion). That change moved the record format as well as fusion, so the gain is not fusion alone. 20 questions per set, two Python libraries.
+The hosted demo runs the `cloudflare` embedding provider, which is a deployment setting not recorded in this repository.
+
+- **Hybrid retrieval, with a measured gain.** MRR@10 0.3956 to 0.5763 on holdout2 and 0.5517 to 0.6900 on holdout3, from a change that also moved the record format; 20 questions per set, two Python libraries.
 - **A call graph checked against Python's `ast`.** On 49 structural questions the graph scored precision 1.000 and recall 0.967 against Python's own parser. Python files only.
 - **One model call per question in the default path.** A follow-up that leans on earlier turns adds one more call, to rewrite the question first.
 - **CI with a per-repository retrieval gate.** The retrieval-eval workflow fails if MRR@10 or recall@20 drops below the recorded values on either repository's 20-question sets. It uses no model key.
@@ -28,7 +30,8 @@ flowchart LR
     S --> M[Language model]
     M --> A[Answer with citations]
     P --> G[Python call graph<br/>structural analysis]
-    G -.agents and deep modes.-> M
+    G -.agents and deep modes.-> N[Analyst agent<br/>no model call]
+    N -.-> M
 ```
 
 - **Ingestion** clones from github.com, gitlab.com or bitbucket.org only, with time, size and file-count limits (defaults 60 s, 100 MB, 5,000 files). Tree-sitter turns each file into records for the file and for each function in it.
@@ -47,6 +50,18 @@ flowchart LR
 | `grounded` | `CODEATLAS_CHAT_MODE=grounded` | 1, plus the rewrite on a follow-up | You want the model's own tokens streamed to the browser |
 | `agents` | `CODEATLAS_CHAT_MODE=agents` | 1, plus the rewrite on a follow-up | You want the live agent trace and call-graph facts for structural questions. A deterministic router, below |
 | `deep` | per request (`mode: deep`) | A planner call plus the steps it plans (several) | A question that needs a planned multi-step answer, at the highest cost of the four |
+
+```mermaid
+flowchart LR
+    Q[Question] --> R[Deterministic router<br/>same steps every time]
+    R --> ME[Memory<br/>earlier turns only]
+    ME --> RE[Retrieval<br/>search, no model call]
+    RE --> AN[Analyst<br/>call graph, no model call]
+    AN --> MN[Mentor<br/>the one model call]
+    MN --> V[Verifier<br/>optional, no model call]
+    V --> A[Answer with citations]
+    MN -.verifier off.-> A
+```
 
 - **Agents mode** is a deterministic router, not a model: the route is the same list for every question, memory, retrieval, analyst, mentor. Each step decides for itself whether it has anything to add. Memory contributes only when the conversation has earlier turns, retrieval is a search with no summary call, the analyst contributes only when the call graph found something (no model call), and the mentor is the one model call, over exactly the snippets whose citations are returned. A step with nothing to add is reported as skipped.
 - **Citation verifier (optional)**: `CODEATLAS_CITATION_VERIFIER=on` adds a step to agents mode that makes no model call. For each citation in the answer it checks that the file exists under the repository root, that the line range lies inside the file, and that the names in the citation's own sentence appear in those lines. It flags and never rewrites. Off by default. Its flags are a hint, not proof: in the graded run (see Answer quality) all 12 of its hard flags were `file_missing`, and 11 of them named a real file under another path form (a missing `src/` prefix, an absolute server path or a package-relative path), so it over-flags path forms.
@@ -72,9 +87,6 @@ There is **no answer cache**: every question calls the model.
 |---|---|
 | Ask about a repository, with citations that open the cited lines | Cited files are the retrieved snippets the model was shown |
 | Retrieval over files and functions | Default embedder is `hash`, a hashed bag of words; semantic search needs an opt-in provider (`cloudflare`, `fastembed`, `sentence`) |
-| Call graph and "who calls / who imports / where is it defined" | Python files |
-| Deep analysis (planner plus up to four agents) | Per request |
-| Index cache | Reuses an index when the same URL is indexed again at the same commit |
 | Admin endpoints (`/explain`, `/search`, `/generate-code`, `POST /dependencies`, `/metrics`, and the API docs routes `/docs`, `/redoc`, `/openapi.json`) | Need an `X-API-Key` header equal to `CODEATLAS_API_KEY`; the endpoints the website uses do not |
 | Prometheus metrics and Grafana dashboards | Local stack in `docker-compose.monitoring.yml`; the retrieval gauges come from committed eval files, not live traffic ([docs/MONITORING.md](docs/MONITORING.md)) |
 | Overview brief | Off by default in code (`CODEATLAS_OVERVIEW_BRIEF=off`). See below |
@@ -112,8 +124,8 @@ Ten questions at the pinned commits above (itsdangerous and flask) were answered
 
 | Grader | `default` | `agents` | `agents-verifier` | `agents-edges` |
 |---|---|---|---|---|
-| Shruti | 1.0 | 1.0 | 0.9 | 0.9 |
-| Krish | 1.3 | 1.3 | 1.2 | 1.2 |
+| Grader 1 | 1.0 | 1.0 | 0.9 | 0.9 |
+| Grader 2 | 1.3 | 1.3 | 1.2 | 1.2 |
 
 The invented flag was raised on one answer, under `agents`, and both graders flagged that same answer; no answer under the other three configurations was flagged.
 
@@ -176,6 +188,8 @@ docker compose -f docker-compose.monitoring.yml up --build
 ```
 
 **`CODEATLAS_API_KEY` is required**: Prometheus reads `/metrics` with it, and compose refuses to start without it. Prometheus is on `http://localhost:9090` and Grafana on `http://localhost:3000` (first login `admin` / `admin`; this port collides with the frontend dev server). This compose file also passes no model key; see [docs/MONITORING.md](docs/MONITORING.md).
+
+The Docker, monitoring, `npm ci` and `npm run dev` commands were checked against the files they use and have not been run as part of writing this README.
 
 ## Configuration
 
