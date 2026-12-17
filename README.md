@@ -124,13 +124,8 @@ Ten questions at the pinned commits above (itsdangerous and flask) were answered
 
 | Grader | `default` | `agents` | `agents-verifier` | `agents-edges` |
 |---|---|---|---|---|
-<<<<<<< HEAD
 | Grader 1 | 1.0 | 1.0 | 0.9 | 0.9 |
 | Grader 2 | 1.3 | 1.3 | 1.2 | 1.2 |
-=======
-| Grader1 | 1.0 | 1.0 | 0.9 | 0.9 |
-| Grader2 | 1.3 | 1.3 | 1.2 | 1.2 |
->>>>>>> 5856e3bd02f9c920cedb595b1c58fb8d320b7573
 
 The invented flag was raised on one answer, under `agents`, and both graders flagged that same answer; no answer under the other three configurations was flagged.
 
