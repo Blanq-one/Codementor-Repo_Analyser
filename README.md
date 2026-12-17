@@ -112,8 +112,8 @@ Ten questions at the pinned commits above (itsdangerous and flask) were answered
 
 | Grader | `default` | `agents` | `agents-verifier` | `agents-edges` |
 |---|---|---|---|---|
-| Shruti | 1.0 | 1.0 | 0.9 | 0.9 |
-| Krish | 1.3 | 1.3 | 1.2 | 1.2 |
+| Grader1 | 1.0 | 1.0 | 0.9 | 0.9 |
+| Grader2 | 1.3 | 1.3 | 1.2 | 1.2 |
 
 The invented flag was raised on one answer, under `agents`, and both graders flagged that same answer; no answer under the other three configurations was flagged.
 
@@ -240,16 +240,9 @@ requirements.txt, requirements-fastembed.txt (optional)
 
 ## Limitations
 
-- **Answer quality** was graded on ten questions by two graders who know the project and wrote the questions, with partial blinding, and no configuration differed detectably from `default`. Ten questions cannot separate small differences. Do not read the retrieval numbers as answer accuracy.
-- **Retrieval figures** cover two Python libraries and 20-question sets whose subjects were chosen by hand. One question is 0.05 of a hit rate, holdout2 and holdout3 disagree with one another, the original held-out split is omitted because it was reused, and the `hash` and `cloudflare` columns differ in more than the embedder. Results may not carry over to other languages or larger repositories.
-- **The hybrid-retrieval gain** is measured for a change that bundled structured records with BM25 fusion, so it is not attributable to fusion alone.
-- **The call graph** covers Python only, resolves only what imports and scope make certain (calls on values whose type is unknown are not resolved), and misses some calls (recall 0.967 on the 49-question sample above); other languages in a repository are ignored by it.
-- **The default `hash` embedder is not semantic.** Semantic search is opt-in, not available for every repository (the `cloudflare` provider has a per-repository document cap, default 600, and a daily allowance), and the hosted demo's embedding provider is the maintainer's deployment setting, not recorded in this repository.
-- **The hosted demo** runs on a free tier: the first request after an idle period can be slow, and a restart clears the stored indexes. If the session-expired message appears, index the repository again.
-- **Streaming:** the default (`legacy`) and `agents` answers are not token-streamed; the finished answer is typed out in four-word chunks.
-- **State is per process.** Chat history and the overview-brief cache live in server memory and are lost on restart or not shared between workers.
-- **Agents mode and the citation verifier** are opt-in and off by default. The verifier checks that a citation matches the repository, not that the answer is true, and its flags are a hint, not proof: in the graded run all 12 of its hard flags were `file_missing` and 11 of them named a real file under another path form, so it over-flags path forms.
-- **Deep mode** costs the most model calls of the four modes; its planner-driven pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
-- **The overview brief** is off by default and was scored only on which files reach the prompt.
-- **The corrective-retrieval result** above is recorded in `docs/RESULTS.md`.
-- **Commands in "Run it locally"** were checked against the files they use (requirements, Dockerfile, compose files, `package.json`, workflows). The Docker and monitoring commands, `npm ci` and `npm run dev` have not been run as part of writing this README.
+- **Evaluation scale.** Retrieval is measured on two Python libraries with 20-question sets, and answer quality on ten questions graded by two people who know the project (partial blinding; no configuration differed detectably from the default). Results may not carry over to other languages or larger repositories, and the retrieval numbers are not answer accuracy.
+- **Python-only call graph.** It resolves only what imports and scope make certain and misses some calls (recall 0.967 on the 49-question sample).
+- **Semantic search is opt-in.** The default `hash` embedder is not semantic. The Cloudflare provider has a per-repository document cap (default 600) and a daily allowance, and the hosted demo's provider setting is not recorded in this repository.
+- **Citation verifier.** It checks that a citation matches the repository, not that the answer is true. In the graded run, 11 of its 12 hard flags named a real file under another path form, so its flags are a hint, not proof.
+- **Free-tier hosting and per-process state.** The first request after idle can be slow, a restart clears stored indexes, and chat history and the overview-brief cache live in server memory (re-index if the session-expired message appears).
+- **Untested options.** The overview brief and deep mode have not been compared on answer quality; agents mode, the brief and the feedback edges are off by default.
