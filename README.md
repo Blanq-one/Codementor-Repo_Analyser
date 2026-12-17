@@ -35,7 +35,7 @@ flowchart LR
 - **Hybrid retrieval** embeds the question, takes candidates from a FAISS index, fuses in a BM25 index (on by default for the hash embedder), and reranks by keyword overlap.
 - **Semantic index (opt-in)**: with `CODEATLAS_EMBEDDING_PROVIDER=cloudflare`, repositories also get a Cloudflare Workers AI embedding index. Every such repository also gets a hash index, and when the semantic one is unavailable (the daily allowance is used up, or the repository is over its document cap, default 600) the question is answered from the keyword (hash) index and the visitor is shown a note.
 - **Structural analysis**: a deterministic call graph built from Tree-sitter, used by the analyst agent in the agents and deep modes.
-- **A corrective-retrieval retry was tested offline and dropped**: no relevance signal separated the questions where retrieval missed from the ones where it hit (the exploration is recorded on the `retrieval-signals` branch and is not in `docs/RESULTS.md` on this branch).
+- **A corrective-retrieval retry was tested offline and dropped**: no relevance signal separated the questions where retrieval missed from the ones where it hit (the exploration and the decision rule are recorded in `docs/RESULTS.md`).
 
 ### Chat modes
 
@@ -49,7 +49,8 @@ flowchart LR
 | `deep` | per request (`mode: deep`) | A planner call plus the steps it plans (several) | A question that needs a planned multi-step answer, at the highest cost of the four |
 
 - **Agents mode** is a deterministic router, not a model: the route is the same list for every question, memory, retrieval, analyst, mentor. Each step decides for itself whether it has anything to add. Memory contributes only when the conversation has earlier turns, retrieval is a search with no summary call, the analyst contributes only when the call graph found something (no model call), and the mentor is the one model call, over exactly the snippets whose citations are returned. A step with nothing to add is reported as skipped.
-- **Citation verifier (optional)**: `CODEATLAS_CITATION_VERIFIER=on` adds a step to agents mode that makes no model call. For each citation in the answer it checks that the file exists under the repository root, that the line range lies inside the file, and that the names in the citation's own sentence appear in those lines. It flags and never rewrites. Off by default.
+- **Citation verifier (optional)**: `CODEATLAS_CITATION_VERIFIER=on` adds a step to agents mode that makes no model call. For each citation in the answer it checks that the file exists under the repository root, that the line range lies inside the file, and that the names in the citation's own sentence appear in those lines. It flags and never rewrites. Off by default. Its flags are a hint, not proof: in the graded run (see Answer quality) all 12 of its hard flags were `file_missing`, and 11 of them named a real file under another path form (a missing `src/` prefix, an absolute server path or a package-relative path), so it over-flags path forms.
+- **Agents mode stays opt-in and is not claimed to be better**: `legacy` remains the default (see Answer quality).
 - **Deep mode** is planner-driven: a planner model call chooses up to six steps from retrieval, analyst, mentor and memory (falling back to retrieval then mentor), with each step sent as it finishes.
 - **Live agent trace**: in agents and deep modes the chat shows each step as it runs, with its name, status and a short detail made of counts and file locations, never the question or the code.
 
@@ -80,7 +81,7 @@ There is **no answer cache**: every question calls the model.
 
 ### Overview brief (off by default)
 
-For questions about a repository as a whole ("what does this project do?"), the brief adds a short description built without a model call: a file tree, the most-imported files, dependency names and the README's opening. When on, such a question keeps only its top 2 code snippets. It is off unless `CODEATLAS_OVERVIEW_BRIEF=on`. It was scored only on which files reach the prompt; its effect on answers is part of the graded run that is pending. Details: `docs/RESULTS.md`, "Evaluation: the overview brief".
+For questions about a repository as a whole ("what does this project do?"), the brief adds a short description built without a model call: a file tree, the most-imported files, dependency names and the README's opening. When on, such a question keeps only its top 2 code snippets. It is off unless `CODEATLAS_OVERVIEW_BRIEF=on`. It was scored only on which files reach the prompt; its effect on answers remains untested. The graded run included two overview questions (aq-09 and aq-10) but did not compare the brief on against off. Details: `docs/RESULTS.md`, "Evaluation: the overview brief".
 
 ## Results
 
@@ -107,7 +108,18 @@ The call graph's answers to 49 structural questions (24 itsdangerous, 25 flask) 
 
 ### Answer quality
 
-Answer quality: graded run pending. The only answer checks recorded so far are string tests: `scripts/answer_smoke.py` asks 15 questions (`eval/answer_smoke_questions.json`) and checks whether the expected file is cited and whether a short phrase appears. It has no judge model and does not check that an answer is correct or complete. It costs real tokens and is not part of CI. End-to-end latency is not benchmarked; it depends on the model provider.
+Ten questions at the pinned commits above (itsdangerous and flask) were answered under four configurations: `default` (`legacy`), `agents`, `agents-verifier` (agents with the citation verifier on) and `agents-edges` (agents, verifier on, feedback edges on). The 40 answers were graded blind by two graders, using the rubric correctness 0 to 2, citation support 0 to 2, and an invented flag. Mean correctness per grader, in the order `default`, `agents`, `agents-verifier`, `agents-edges`:
+
+| Grader | `default` | `agents` | `agents-verifier` | `agents-edges` |
+|---|---|---|---|---|
+| Shruti | 1.0 | 1.0 | 0.9 | 0.9 |
+| Krish | 1.3 | 1.3 | 1.2 | 1.2 |
+
+The invented flag was raised on one answer, under `agents`, and both graders flagged that same answer; no answer under the other three configurations was flagged.
+
+**No configuration differed detectably from `default`.** The differences were 0.0 to 0.1 against a 0.25 threshold set in advance, and the graders agreed in direction. The graders agreed exactly on 28 of 40 correctness scores and within one point on all 40. Ten questions cannot separate small differences, both graders know the project and the questions were written by the project's author, and the blinding was partial (the labels A to D were in the same order for every question, and one grader's sheet showed which arm a cited file came from). Details, commands and conditions: [docs/RESULTS.md](docs/RESULTS.md).
+
+The earlier string checks are still the only automatic answer checks: `scripts/answer_smoke.py` asks 15 questions (`eval/answer_smoke_questions.json`) and checks whether the expected file is cited and whether a short phrase appears. It has no judge model and does not check that an answer is correct or complete. It costs real tokens and is not part of CI. End-to-end latency is not benchmarked; it depends on the model provider.
 
 ## Run it locally
 
@@ -178,6 +190,7 @@ Copy [.env.example](.env.example); every setting is documented there and a malfo
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | unset | Only for the `cloudflare` provider |
 | `CODEATLAS_CHAT_MODE` | `legacy` | `legacy`, `grounded` or `agents` |
 | `CODEATLAS_CITATION_VERIFIER` | `off` | `on` or `off`; only the `agents` mode reads it |
+| `CODEATLAS_FEEDBACK_EDGES` | `off` | `on` or `off`; only the `agents` mode reads it |
 | `CODEATLAS_OVERVIEW_BRIEF` | `off` | `on` or `off` |
 | `CODEATLAS_AUTH_ENABLED` | `true` | Admin endpoints need `CODEATLAS_API_KEY` |
 | `CODEATLAS_API_KEY` | unset | Value of the `X-API-Key` header for admin endpoints |
@@ -185,6 +198,8 @@ Copy [.env.example](.env.example); every setting is documented there and a malfo
 | `CODEATLAS_INDEX_DIR`, `CODEATLAS_STATE_DIR` | `.codeatlas/indexes`, `.codeatlas/state` | Where indexes and state are stored |
 | `CODEATLAS_MAX_REPO_MB`, `CODEATLAS_MAX_REPO_FILES`, `CODEATLAS_CLONE_TIMEOUT_SECONDS` | `100`, `5000`, `60` | Clone limits |
 | `CODEATLAS_LLM_PER_CLIENT_PER_MINUTE` | `60` | Per-client limit on model-calling endpoints (429 over it) |
+
+`CODEATLAS_FEEDBACK_EDGES` adds a bounded verifier-to-mentor retry in agents mode. It stayed off because the adoption gate was not met and the graded run showed no effect; the retry fired mostly on false path flags, so that run does not test whether a retry repairs a real invented citation.
 
 The retrieval settings (record format, BM25, reranking) default to the configuration the Results section measures; changing them changes the answers.
 
@@ -225,7 +240,7 @@ requirements.txt, requirements-fastembed.txt (optional)
 
 ## Limitations
 
-- **Answer quality: graded run pending.** Do not read the retrieval numbers as answer accuracy; the string tests described above do not measure it.
+- **Answer quality** was graded on ten questions by two graders who know the project and wrote the questions, with partial blinding, and no configuration differed detectably from `default`. Ten questions cannot separate small differences. Do not read the retrieval numbers as answer accuracy.
 - **Retrieval figures** cover two Python libraries and 20-question sets whose subjects were chosen by hand. One question is 0.05 of a hit rate, holdout2 and holdout3 disagree with one another, the original held-out split is omitted because it was reused, and the `hash` and `cloudflare` columns differ in more than the embedder. Results may not carry over to other languages or larger repositories.
 - **The hybrid-retrieval gain** is measured for a change that bundled structured records with BM25 fusion, so it is not attributable to fusion alone.
 - **The call graph** covers Python only, resolves only what imports and scope make certain (calls on values whose type is unknown are not resolved), and misses some calls (recall 0.967 on the 49-question sample above); other languages in a repository are ignored by it.
@@ -233,8 +248,8 @@ requirements.txt, requirements-fastembed.txt (optional)
 - **The hosted demo** runs on a free tier: the first request after an idle period can be slow, and a restart clears the stored indexes. If the session-expired message appears, index the repository again.
 - **Streaming:** the default (`legacy`) and `agents` answers are not token-streamed; the finished answer is typed out in four-word chunks.
 - **State is per process.** Chat history and the overview-brief cache live in server memory and are lost on restart or not shared between workers.
-- **Agents mode and the citation verifier** are opt-in and off by default. The verifier checks that a citation matches the repository, not that the answer is true, and it has been measured only on answers a script wrote, not on a model's.
+- **Agents mode and the citation verifier** are opt-in and off by default. The verifier checks that a citation matches the repository, not that the answer is true, and its flags are a hint, not proof: in the graded run all 12 of its hard flags were `file_missing` and 11 of them named a real file under another path form, so it over-flags path forms.
 - **Deep mode** costs the most model calls of the four modes; its planner-driven pipeline has been smoke-tested only with string checks, and its results moved with the provider's remaining quota.
 - **The overview brief** is off by default and was scored only on which files reach the prompt.
-- **The corrective-retrieval result** above is recorded on the `retrieval-signals` branch only.
+- **The corrective-retrieval result** above is recorded in `docs/RESULTS.md`.
 - **Commands in "Run it locally"** were checked against the files they use (requirements, Dockerfile, compose files, `package.json`, workflows). The Docker and monitoring commands, `npm ci` and `npm run dev` have not been run as part of writing this README.
